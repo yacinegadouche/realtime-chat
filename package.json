@@ -27,6 +27,8 @@
     "*.{js,json,md,yml,yaml,html,css}": "prettier --write"
   },
   "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
     "@eslint/js": "10.0.1",
     "angular-eslint": "22.8.0",
     "eslint": "10.16.0",
