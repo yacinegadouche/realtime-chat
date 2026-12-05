@@ -11,6 +11,7 @@
     "node": ">=26"
   },
   "scripts": {
+    "prepare": "husky",
     "build": "npm run build --workspaces --if-present",
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspaces --if-present",
@@ -18,11 +19,22 @@
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
+  "lint-staged": {
+    "*.ts": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{js,json,md,yml,yaml,html,css}": "prettier --write"
+  },
   "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
     "@eslint/js": "10.0.1",
     "angular-eslint": "22.8.0",
     "eslint": "10.16.0",
     "globals": "17.15.0",
+    "husky": "9.1.7",
+    "lint-staged": "17.6.3",
     "prettier": "3.10.2",
     "typescript-eslint": "8.74.0"
   },
