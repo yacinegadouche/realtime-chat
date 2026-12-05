@@ -2,6 +2,7 @@
   "name": "realtime-chat",
   "private": true,
   "type": "module",
+  "packageManager": "npm@11.21.3",
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -15,5 +16,11 @@
   },
   "devDependencies": {
     "prettier": "3.10.2"
+  },
+  "allowScripts": {
+    "esbuild": true,
+    "@parcel/watcher": false,
+    "lmdb": false,
+    "msgpackr-extract": false
   }
 }
