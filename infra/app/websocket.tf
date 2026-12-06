@@ -86,4 +86,6 @@ resource "aws_apigatewayv2_stage" "websocket" {
       error        = "$context.authorizer.error"
     })
   }
+
+  depends_on = [aws_api_gateway_account.main]
 }
