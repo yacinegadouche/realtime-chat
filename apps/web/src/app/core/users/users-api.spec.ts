@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ApplicationRef, Injector, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { RUNTIME_CONFIG } from '../config/runtime-config';
+import { TEST_RUNTIME_CONFIG } from '../config/testing/test-runtime-config';
 import { UsersApi } from './users-api';
 
 const sarah = { userId: 'user-1', username: 'sarah', createdAt: '2026-12-06T12:00:00.000Z' };
@@ -14,15 +15,7 @@ describe('UsersApi', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
-        {
-          provide: RUNTIME_CONFIG,
-          useValue: {
-            region: 'us-east-2',
-            userPoolId: 'pool',
-            userPoolClientId: 'client',
-            apiUrl: 'https://api.example.com/',
-          },
-        },
+        { provide: RUNTIME_CONFIG, useValue: TEST_RUNTIME_CONFIG },
         provideHttpClient(),
         provideHttpClientTesting(),
       ],
