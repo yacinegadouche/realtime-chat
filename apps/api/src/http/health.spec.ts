@@ -1,10 +1,8 @@
-import { handler } from './health';
+import { health } from './health';
 
-describe('health handler', () => {
+describe('health', () => {
   it('responds 200 with an ok status', async () => {
-    const response = await handler();
-
-    expect(response).toEqual({
+    expect(await health()).toEqual({
       statusCode: 200,
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ status: 'ok' }),
