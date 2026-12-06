@@ -6,14 +6,19 @@
   "scripts": {
     "typecheck": "tsc",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "build": "esbuild \"src/functions/*.ts\" --bundle --platform=node --target=node26 --format=esm --minify --sourcemap --entry-names=[name]/index --out-extension:.js=.mjs --external:@aws-sdk/* --outdir=dist"
   },
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1185.0",
+    "@aws-sdk/lib-dynamodb": "^3.1185.0",
     "@realtime-chat/shared": "^0.0.0"
   },
   "devDependencies": {
     "@types/aws-lambda": "^8.10.164",
     "@types/node": "^26.6.11",
+    "aws-sdk-client-mock": "^4.1.0",
+    "esbuild": "^0.28.2",
     "typescript": "~6.0.2",
     "vitest": "^5.1.2"
   }

@@ -28,3 +28,9 @@ output "cognito_user_pool_client_id" {
   description = "Public Cognito app client used by the web app."
   value       = aws_cognito_user_pool_client.web.id
 }
+
+
+output "api_url" {
+  description = "Base URL of the HTTP API."
+  value       = aws_apigatewayv2_stage.default.invoke_url
+}
