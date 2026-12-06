@@ -4,6 +4,7 @@ import { Amplify } from 'aws-amplify';
 import {
   autoSignIn,
   confirmSignUp,
+  fetchAuthSession,
   getCurrentUser,
   resendSignUpCode,
   signIn,
@@ -82,5 +83,14 @@ export class CognitoAuthGateway extends AuthGateway {
 
   async signOut(): Promise<void> {
     await signOut();
+  }
+
+  async accessToken(): Promise<string | null> {
+    try {
+      const { tokens } = await fetchAuthSession();
+      return tokens?.accessToken.toString() ?? null;
+    } catch {
+      return null;
+    }
   }
 }

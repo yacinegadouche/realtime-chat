@@ -19,4 +19,6 @@ export abstract class AuthGateway {
   abstract resendSignUpCode(username: string): Promise<void>;
   abstract signIn(identifier: string, password: string): Promise<SignInResult>;
   abstract signOut(): Promise<void>;
+  /** A valid access token for the API, refreshed when needed, or null when signed out. */
+  abstract accessToken(): Promise<string | null>;
 }

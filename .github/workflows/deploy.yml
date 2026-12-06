@@ -107,6 +107,7 @@ jobs:
       APP_REGION: ${{ vars.AWS_REGION }}
       USER_POOL_ID: ${{ needs.infrastructure.outputs.user_pool_id }}
       USER_POOL_CLIENT_ID: ${{ needs.infrastructure.outputs.user_pool_client_id }}
+      API_URL: ${{ needs.infrastructure.outputs.api_url }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -131,7 +132,8 @@ jobs:
           --arg region "$APP_REGION"
           --arg userPoolId "$USER_POOL_ID"
           --arg userPoolClientId "$USER_POOL_CLIENT_ID"
-          '{region: $region, userPoolId: $userPoolId, userPoolClientId: $userPoolClientId}'
+          --arg apiUrl "$API_URL"
+          '{region: $region, userPoolId: $userPoolId, userPoolClientId: $userPoolClientId, apiUrl: $apiUrl}'
           > "$BUILD_DIR/config.json"
 
       - name: Configure AWS credentials

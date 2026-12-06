@@ -4,6 +4,7 @@ const validConfig = {
   region: 'us-east-2',
   userPoolId: 'us-east-2_abc123',
   userPoolClientId: 'client123',
+  apiUrl: 'https://api.example.com/',
 };
 
 function fakeFetch(status: number, body: unknown): typeof fetch {
