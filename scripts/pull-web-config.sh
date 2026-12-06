@@ -2,11 +2,13 @@
 # Writes the web app runtime config for local development from the deployed app stack.
 set -eu
 
-terraform -chdir=infra/app output -json |
-  jq '{
-    region: .aws_region.value,
-    userPoolId: .cognito_user_pool_id.value,
-    userPoolClientId: .cognito_user_pool_client_id.value
-  }' > apps/web/public/config.json
+outputs=$(terraform -chdir=infra/app output -json)
 
+config=$(printf '%s' "$outputs" | jq '{
+  region: (.aws_region.value // error("missing output: aws_region")),
+  userPoolId: (.cognito_user_pool_id.value // error("missing output: cognito_user_pool_id")),
+  userPoolClientId: (.cognito_user_pool_client_id.value // error("missing output: cognito_user_pool_client_id"))
+}')
+
+printf '%s\n' "$config" > apps/web/public/config.json
 echo "Wrote apps/web/public/config.json"
