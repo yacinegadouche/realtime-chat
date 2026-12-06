@@ -6,8 +6,9 @@ export const routes: Routes = [
     path: '',
     pathMatch: 'full',
     canActivate: [authGuard],
-    title: 'realtime-chat',
-    loadComponent: () => import('./features/home/home-page').then((module) => module.HomePage),
+    title: 'People · realtime-chat',
+    loadComponent: () =>
+      import('./features/people/people-page').then((module) => module.PeoplePage),
   },
   {
     path: '',
