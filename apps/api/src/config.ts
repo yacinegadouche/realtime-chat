@@ -1,7 +1,8 @@
+import { ApiGatewayManagementApiClient } from '@aws-sdk/client-apigatewaymanagementapi';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 
-function requiredEnv(name: string): string {
+export function requiredEnv(name: string): string {
   const value = process.env[name];
   if (!value) {
     throw new Error(`Missing environment variable ${name}`);
@@ -13,3 +14,7 @@ function requiredEnv(name: string): string {
 export const documentClient = DynamoDBDocumentClient.from(new DynamoDBClient());
 
 export const tableName = (): string => requiredEnv('TABLE_NAME');
+
+/** Client that pushes messages to open WebSocket connections. */
+export const websocketClient = (): ApiGatewayManagementApiClient =>
+  new ApiGatewayManagementApiClient({ endpoint: requiredEnv('WEBSOCKET_ENDPOINT') });
