@@ -12,6 +12,7 @@
   },
   "scripts": {
     "prepare": "husky",
+    "web:config": "sh scripts/pull-web-config.sh",
     "build": "npm run build --workspaces --if-present",
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspaces --if-present",
