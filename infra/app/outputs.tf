@@ -12,3 +12,19 @@ output "web_url" {
   description = "Public URL of the web app."
   value       = "https://${aws_cloudfront_distribution.web.domain_name}"
 }
+
+
+output "aws_region" {
+  description = "AWS region of the app stack."
+  value       = var.aws_region
+}
+
+output "cognito_user_pool_id" {
+  description = "Cognito user pool the web app signs users in with."
+  value       = aws_cognito_user_pool.main.id
+}
+
+output "cognito_user_pool_client_id" {
+  description = "Public Cognito app client used by the web app."
+  value       = aws_cognito_user_pool_client.web.id
+}

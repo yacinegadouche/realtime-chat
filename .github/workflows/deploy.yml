@@ -28,6 +28,8 @@ jobs:
       web_bucket: ${{ steps.outputs.outputs.web_bucket }}
       web_distribution_id: ${{ steps.outputs.outputs.web_distribution_id }}
       web_url: ${{ steps.outputs.outputs.web_url }}
+      user_pool_id: ${{ steps.outputs.outputs.user_pool_id }}
+      user_pool_client_id: ${{ steps.outputs.outputs.user_pool_client_id }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -62,6 +64,8 @@ jobs:
             echo "web_bucket=$(terraform output -raw web_bucket)"
             echo "web_distribution_id=$(terraform output -raw web_distribution_id)"
             echo "web_url=$(terraform output -raw web_url)"
+            echo "user_pool_id=$(terraform output -raw cognito_user_pool_id)"
+            echo "user_pool_client_id=$(terraform output -raw cognito_user_pool_client_id)"
           } >> "$GITHUB_OUTPUT"
 
   web:
@@ -79,6 +83,9 @@ jobs:
       WEB_BUCKET: ${{ needs.infrastructure.outputs.web_bucket }}
       WEB_DISTRIBUTION_ID: ${{ needs.infrastructure.outputs.web_distribution_id }}
       BUILD_DIR: apps/web/dist/web/browser
+      APP_REGION: ${{ vars.AWS_REGION }}
+      USER_POOL_ID: ${{ needs.infrastructure.outputs.user_pool_id }}
+      USER_POOL_CLIENT_ID: ${{ needs.infrastructure.outputs.user_pool_client_id }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -97,6 +104,15 @@ jobs:
       - name: Build web app
         run: npm run build -w @realtime-chat/web
 
+      - name: Write runtime config
+        run: >
+          jq -n
+          --arg region "$APP_REGION"
+          --arg userPoolId "$USER_POOL_ID"
+          --arg userPoolClientId "$USER_POOL_CLIENT_ID"
+          '{region: $region, userPoolId: $userPoolId, userPoolClientId: $userPoolClientId}'
+          > "$BUILD_DIR/config.json"
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
@@ -106,17 +122,17 @@ jobs:
       - name: Upload hashed assets
         run: >
           aws s3 sync "$BUILD_DIR" "s3://$WEB_BUCKET" --delete
-          --exclude index.html --exclude favicon.ico
+          --exclude index.html --exclude favicon.ico --exclude config.json
           --cache-control "public, max-age=31536000, immutable"
 
       - name: Upload entry files
         run: >
           aws s3 sync "$BUILD_DIR" "s3://$WEB_BUCKET"
-          --exclude "*" --include index.html --include favicon.ico
+          --exclude "*" --include index.html --include favicon.ico --include config.json
           --cache-control "no-cache"
 
       - name: Invalidate CDN cache
         run: >
           aws cloudfront create-invalidation
           --distribution-id "$WEB_DISTRIBUTION_ID"
-          --paths "/index.html" "/favicon.ico"
+          --paths "/index.html" "/favicon.ico" "/config.json"
