@@ -12,6 +12,7 @@ export class FakeAuthGateway extends AuthGateway {
   error: Error | null = null;
   signInResult: SignInResult = 'signed-in';
   confirmResult: ConfirmSignUpResult = 'signed-in';
+  token: string | null = 'test-token';
   readonly calls: string[] = [];
 
   currentUser(): Promise<AuthUser | null> {
@@ -43,6 +44,10 @@ export class FakeAuthGateway extends AuthGateway {
   signOut(): Promise<void> {
     this.user = null;
     return this.respond('signOut', undefined);
+  }
+
+  accessToken(): Promise<string | null> {
+    return Promise.resolve(this.user ? this.token : null);
   }
 
   private respond<T>(call: string, value: T): Promise<T> {
