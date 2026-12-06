@@ -27,3 +27,9 @@ variable "budget_alert_email" {
   type        = string
   sensitive   = true
 }
+
+variable "github_oidc_subject_prefix" {
+  description = "Prefix of the GitHub OIDC sub claim. GitHub immutable subjects include owner and repository IDs: repo:OWNER@OWNER_ID/REPO@REPO_ID. Read it with: gh api repos/OWNER/REPO/actions/oidc/customization/sub"
+  type        = string
+  default     = "repo:yacinegadouche@70984620/realtime-chat@1484328606"
+}
