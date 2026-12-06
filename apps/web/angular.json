@@ -60,7 +60,12 @@
               "buildTarget": "web:build:development"
             }
           },
-          "defaultConfiguration": "development"
+          "defaultConfiguration": "development",
+          "options": {
+            "prebundle": {
+              "exclude": ["@realtime-chat/shared"]
+            }
+          }
         },
         "test": {
           "builder": "@angular/build:unit-test",
