@@ -4,15 +4,9 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { AuthGateway } from '../auth/auth-gateway';
 import { FakeAuthGateway } from '../auth/testing/fake-auth-gateway';
-import { RUNTIME_CONFIG, type RuntimeConfig } from '../config/runtime-config';
+import { RUNTIME_CONFIG } from '../config/runtime-config';
+import { TEST_RUNTIME_CONFIG } from '../config/testing/test-runtime-config';
 import { authInterceptor } from './auth-interceptor';
-
-const config: RuntimeConfig = {
-  region: 'us-east-2',
-  userPoolId: 'pool',
-  userPoolClientId: 'client',
-  apiUrl: 'https://api.example.com/',
-};
 
 describe('authInterceptor', () => {
   let gateway: FakeAuthGateway;
@@ -24,7 +18,7 @@ describe('authInterceptor', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthGateway, useValue: gateway },
-        { provide: RUNTIME_CONFIG, useValue: config },
+        { provide: RUNTIME_CONFIG, useValue: TEST_RUNTIME_CONFIG },
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
       ],

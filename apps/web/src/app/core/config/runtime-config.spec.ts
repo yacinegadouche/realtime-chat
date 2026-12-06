@@ -5,6 +5,7 @@ const validConfig = {
   userPoolId: 'us-east-2_abc123',
   userPoolClientId: 'client123',
   apiUrl: 'https://api.example.com/',
+  websocketUrl: 'wss://realtime.example.com/live',
 };
 
 function fakeFetch(status: number, body: unknown): typeof fetch {

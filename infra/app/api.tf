@@ -1,25 +1,79 @@
 locals {
   api_build_dir = "${path.module}/../../apps/api/dist"
 
-  # One Lambda function per route. `table_actions` lists the DynamoDB actions the function
-  # may call: each function only gets the permissions it needs.
+  # Every Lambda function of the backend, with what it is plugged into and may access:
+  # - http_route / ws_route: the HTTP API or WebSocket API route it serves, if any.
+  # - table_actions: the DynamoDB actions it may call (least privilege).
+  # - manage_connections: whether it pushes messages to WebSocket connections.
+  # - verifies_tokens: whether it needs the Cognito settings to verify access tokens.
   api_functions = {
     health = {
-      route         = "GET /health"
-      public        = true
-      table_actions = []
+      http_route         = "GET /health"
+      ws_route           = null
+      public             = true
+      table_actions      = []
+      manage_connections = false
+      verifies_tokens    = false
     }
     list-users = {
-      route         = "GET /users"
-      public        = false
-      table_actions = ["dynamodb:Query"]
+      http_route         = "GET /users"
+      ws_route           = null
+      public             = false
+      table_actions      = ["dynamodb:Query"]
+      manage_connections = false
+      verifies_tokens    = false
     }
     register-profile = {
-      route         = "PUT /users/me"
-      public        = false
-      table_actions = ["dynamodb:PutItem", "dynamodb:GetItem"]
+      http_route         = "PUT /users/me"
+      ws_route           = null
+      public             = false
+      table_actions      = ["dynamodb:PutItem", "dynamodb:GetItem"]
+      manage_connections = false
+      verifies_tokens    = false
+    }
+    list-online = {
+      http_route         = "GET /presence"
+      ws_route           = null
+      public             = false
+      table_actions      = ["dynamodb:Query"]
+      manage_connections = false
+      verifies_tokens    = false
+    }
+    ws-authorize = {
+      http_route         = null
+      ws_route           = null
+      public             = false
+      table_actions      = []
+      manage_connections = false
+      verifies_tokens    = true
+    }
+    ws-connect = {
+      http_route         = null
+      ws_route           = "$connect"
+      public             = false
+      table_actions      = ["dynamodb:PutItem", "dynamodb:DeleteItem", "dynamodb:Query"]
+      manage_connections = true
+      verifies_tokens    = false
+    }
+    ws-disconnect = {
+      http_route         = null
+      ws_route           = "$disconnect"
+      public             = false
+      table_actions      = ["dynamodb:DeleteItem", "dynamodb:Query"]
+      manage_connections = true
+      verifies_tokens    = false
+    }
+    ws-default = {
+      http_route         = null
+      ws_route           = "$default"
+      public             = false
+      table_actions      = []
+      manage_connections = false
+      verifies_tokens    = false
     }
   }
+
+  http_functions = { for name, function in local.api_functions : name => function if function.http_route != null }
 }
 
 # Code of each function, bundled by `npm run build -w @realtime-chat/api`.
@@ -67,6 +121,16 @@ data "aws_iam_policy_document" "api" {
       resources = [aws_dynamodb_table.main.arn, "${aws_dynamodb_table.main.arn}/index/*"]
     }
   }
+
+  dynamic "statement" {
+    for_each = each.value.manage_connections ? [1] : []
+
+    content {
+      sid       = "PushToConnections"
+      actions   = ["execute-api:ManageConnections"]
+      resources = ["${aws_apigatewayv2_api.websocket.execution_arn}/${local.websocket_stage}/POST/@connections/*"]
+    }
+  }
 }
 
 resource "aws_iam_role_policy" "api" {
@@ -98,10 +162,17 @@ resource "aws_lambda_function" "api" {
   timeout          = 10
 
   environment {
-    variables = {
-      TABLE_NAME   = aws_dynamodb_table.main.name
-      NODE_OPTIONS = "--enable-source-maps"
-    }
+    variables = merge(
+      {
+        TABLE_NAME   = aws_dynamodb_table.main.name
+        NODE_OPTIONS = "--enable-source-maps"
+      },
+      each.value.manage_connections ? { WEBSOCKET_ENDPOINT = local.websocket_management_endpoint } : {},
+      each.value.verifies_tokens ? {
+        USER_POOL_ID        = aws_cognito_user_pool.main.id
+        USER_POOL_CLIENT_ID = aws_cognito_user_pool_client.web.id
+      } : {},
+    )
   }
 
   logging_config {
@@ -139,7 +210,7 @@ resource "aws_apigatewayv2_authorizer" "cognito" {
 }
 
 resource "aws_apigatewayv2_integration" "api" {
-  for_each = local.api_functions
+  for_each = local.http_functions
 
   api_id                 = aws_apigatewayv2_api.http.id
   integration_type       = "AWS_PROXY"
@@ -148,17 +219,17 @@ resource "aws_apigatewayv2_integration" "api" {
 }
 
 resource "aws_apigatewayv2_route" "api" {
-  for_each = local.api_functions
+  for_each = local.http_functions
 
   api_id             = aws_apigatewayv2_api.http.id
-  route_key          = each.value.route
+  route_key          = each.value.http_route
   target             = "integrations/${aws_apigatewayv2_integration.api[each.key].id}"
   authorization_type = each.value.public ? "NONE" : "JWT"
   authorizer_id      = each.value.public ? null : aws_apigatewayv2_authorizer.cognito.id
 }
 
 resource "aws_lambda_permission" "api" {
-  for_each = local.api_functions
+  for_each = local.http_functions
 
   statement_id  = "AllowApiGatewayInvoke"
   action        = "lambda:InvokeFunction"

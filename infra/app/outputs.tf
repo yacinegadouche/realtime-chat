@@ -34,3 +34,8 @@ output "api_url" {
   description = "Base URL of the HTTP API."
   value       = aws_apigatewayv2_stage.default.invoke_url
 }
+
+output "websocket_url" {
+  description = "URL the web app opens its realtime connection to."
+  value       = aws_apigatewayv2_stage.websocket.invoke_url
+}

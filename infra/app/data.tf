@@ -42,6 +42,12 @@ resource "aws_dynamodb_table" "main" {
     }
   }
 
+  # Deletes items whose `expiresAt` (epoch seconds) is past, such as stale connections.
+  ttl {
+    attribute_name = "expiresAt"
+    enabled        = true
+  }
+
   lifecycle {
     prevent_destroy = true
   }

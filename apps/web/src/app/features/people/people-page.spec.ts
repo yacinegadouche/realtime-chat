@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -7,6 +8,8 @@ import { AuthGateway } from '../../core/auth/auth-gateway';
 import { AuthStore } from '../../core/auth/auth-store';
 import { FakeAuthGateway } from '../../core/auth/testing/fake-auth-gateway';
 import { RUNTIME_CONFIG } from '../../core/config/runtime-config';
+import { PresenceStore } from '../../core/realtime/presence-store';
+import { TEST_RUNTIME_CONFIG } from '../../core/config/testing/test-runtime-config';
 import { routedElement, textOf, typeInto } from '../../testing/dom';
 import { PeoplePage } from './people-page';
 
@@ -18,6 +21,7 @@ function profile(userId: string, username: string) {
 
 describe('PeoplePage', () => {
   let backend: HttpTestingController;
+  const online = signal<ReadonlySet<string>>(new Set());
 
   async function render() {
     const gateway = new FakeAuthGateway();
@@ -25,15 +29,8 @@ describe('PeoplePage', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: AuthGateway, useValue: gateway },
-        {
-          provide: RUNTIME_CONFIG,
-          useValue: {
-            region: 'us-east-2',
-            userPoolId: 'pool',
-            userPoolClientId: 'client',
-            apiUrl: 'https://api.example.com/',
-          },
-        },
+        { provide: RUNTIME_CONFIG, useValue: TEST_RUNTIME_CONFIG },
+        { provide: PresenceStore, useValue: { online } },
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([{ path: '', component: PeoplePage }]),
@@ -72,6 +69,19 @@ describe('PeoplePage', () => {
     await respond(harness, [profile('1', 'alex'), profile('me', 'sarah'), profile('2', 'maya')]);
 
     expect(names(root)).toEqual(['alex', 'maya']);
+  });
+
+  it('shows who is online first', async () => {
+    online.set(new Set(['2']));
+    const { harness, root } = await render();
+
+    await respond(harness, [profile('1', 'alex'), profile('2', 'maya')]);
+
+    expect(names(root)).toEqual(['maya', 'alex']);
+    expect(root.querySelector('[aria-label="maya, Online"]')).not.toBeNull();
+    expect(root.querySelector('[aria-label="alex, Offline"]')).not.toBeNull();
+
+    online.set(new Set());
   });
 
   it('filters people by name', async () => {

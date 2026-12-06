@@ -12,6 +12,7 @@ import { AuthGateway } from './core/auth/auth-gateway';
 import { AuthStore } from './core/auth/auth-store';
 import { CognitoAuthGateway } from './core/auth/cognito-auth-gateway';
 import { RUNTIME_CONFIG, type RuntimeConfig } from './core/config/runtime-config';
+import { PresenceStore } from './core/realtime/presence-store';
 import { ThemeStore } from './core/theme/theme-store';
 import { ProfileRegistration } from './core/users/profile-registration';
 
@@ -27,6 +28,7 @@ export function createAppConfig(runtimeConfig: RuntimeConfig): ApplicationConfig
         inject(ThemeStore);
         inject(AuthStore);
         inject(ProfileRegistration);
+        inject(PresenceStore);
       }),
     ],
   };

@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthStore } from '../../core/auth/auth-store';
+import { PresenceStore } from '../../core/realtime/presence-store';
 import { UsersApi } from '../../core/users/users-api';
 import { Avatar } from '../../shared/ui/avatar/avatar';
 import { Button } from '../../shared/ui/button/button';
@@ -90,12 +91,19 @@ import { ThemeToggle } from '../../shared/ui/theme-toggle/theme-toggle';
           <ul aria-label="People">
             @for (person of people(); track person.userId) {
               <li class="flex items-center gap-3 pl-4">
-                <app-avatar [name]="person.username" />
+                <app-avatar
+                  [name]="person.username"
+                  [status]="person.online ? 'online' : 'offline'"
+                />
                 <span class="flex min-w-0 flex-1 flex-col gap-0.5 border-b border-line py-3 pr-4">
                   <span class="truncate text-[17px] font-semibold">{{ person.username }}</span>
-                  <span class="text-[15px] text-fg-muted">
-                    Joined {{ person.createdAt | date: 'MMMM y' }}
-                  </span>
+                  @if (person.online) {
+                    <span class="text-[15px] font-medium text-accent">Online</span>
+                  } @else {
+                    <span class="text-[15px] text-fg-muted">
+                      Joined {{ person.createdAt | date: 'MMMM y' }}
+                    </span>
+                  }
                 </span>
               </li>
             }
@@ -108,6 +116,7 @@ import { ThemeToggle } from '../../shared/ui/theme-toggle/theme-toggle';
 export class PeoplePage {
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
+  private readonly presence = inject(PresenceStore);
 
   protected readonly directory = inject(UsersApi).directory();
   protected readonly query = signal('');
@@ -115,13 +124,15 @@ export class PeoplePage {
 
   protected readonly username = computed(() => this.auth.user()?.username ?? '');
 
-  /** Everyone except the signed-in user, filtered by the search field. */
+  /** Everyone except the signed-in user, filtered by the search field, online people first. */
   protected readonly people = computed(() => {
     const me = this.auth.user()?.userId;
     const query = this.query().trim().toLowerCase();
-    return (this.directory.value() ?? []).filter(
-      (person) => person.userId !== me && person.username.toLowerCase().includes(query),
-    );
+    const online = this.presence.online();
+    return (this.directory.value() ?? [])
+      .filter((person) => person.userId !== me && person.username.toLowerCase().includes(query))
+      .map((person) => ({ ...person, online: online.has(person.userId) }))
+      .sort((a, b) => Number(b.online) - Number(a.online));
   });
 
   protected async signOut(): Promise<void> {
