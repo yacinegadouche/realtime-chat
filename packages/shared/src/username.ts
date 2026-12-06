@@ -8,9 +8,9 @@ export const usernameSchema = z
   .string()
   .check(
     z.trim(),
-    z.minLength(USERNAME_MIN_LENGTH),
-    z.maxLength(USERNAME_MAX_LENGTH),
-    z.regex(USERNAME_PATTERN, 'Only letters, digits, underscores and dots are allowed'),
+    z.minLength(USERNAME_MIN_LENGTH, `Use at least ${String(USERNAME_MIN_LENGTH)} characters.`),
+    z.maxLength(USERNAME_MAX_LENGTH, `Use at most ${String(USERNAME_MAX_LENGTH)} characters.`),
+    z.regex(USERNAME_PATTERN, 'Only letters, digits, underscores and dots are allowed.'),
   );
 
 export type Username = z.infer<typeof usernameSchema>;

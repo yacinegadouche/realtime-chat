@@ -25,6 +25,7 @@
   --color-accent: light-dark(#2e7d50, #4ba671);
   --color-badge: light-dark(#2e7d50, #c0fdd2);
   --color-on-badge: light-dark(#ffffff, #1f2e29);
+  --color-danger: light-dark(#c93c37, #f28b82);
 
   /* Fixed colors: same value in both themes. */
   --color-primary: #2e7d50;
@@ -37,7 +38,6 @@
   --color-sage: #5e716b;
   --color-away: #e0a43a;
   --color-offline: #778983;
-  --color-danger: #c93c37;
 }
 
 :root {
