@@ -1,0 +1,122 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  infrastructure:
+    name: Apply infrastructure
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: infra/app
+    outputs:
+      web_bucket: ${{ steps.outputs.outputs.web_bucket }}
+      web_distribution_id: ${{ steps.outputs.outputs.web_distribution_id }}
+      web_url: ${{ steps.outputs.outputs.web_url }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - name: Terraform init
+        run: terraform init -input=false
+
+      - name: Terraform plan
+        run: terraform plan -input=false -out=tfplan
+
+      - name: Terraform apply
+        run: terraform apply -input=false tfplan
+
+      - name: Read outputs
+        id: outputs
+        run: |
+          {
+            echo "web_bucket=$(terraform output -raw web_bucket)"
+            echo "web_distribution_id=$(terraform output -raw web_distribution_id)"
+            echo "web_url=$(terraform output -raw web_url)"
+          } >> "$GITHUB_OUTPUT"
+
+  web:
+    name: Deploy web app
+    needs: infrastructure
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ needs.infrastructure.outputs.web_url }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      WEB_BUCKET: ${{ needs.infrastructure.outputs.web_bucket }}
+      WEB_DISTRIBUTION_ID: ${{ needs.infrastructure.outputs.web_distribution_id }}
+      BUILD_DIR: apps/web/dist/web/browser
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web app
+        run: npm run build -w @realtime-chat/web
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Upload hashed assets
+        run: >
+          aws s3 sync "$BUILD_DIR" "s3://$WEB_BUCKET" --delete
+          --exclude index.html --exclude favicon.ico
+          --cache-control "public, max-age=31536000, immutable"
+
+      - name: Upload entry files
+        run: >
+          aws s3 sync "$BUILD_DIR" "s3://$WEB_BUCKET"
+          --exclude "*" --include index.html --include favicon.ico
+          --cache-control "no-cache"
+
+      - name: Invalidate CDN cache
+        run: >
+          aws cloudfront create-invalidation
+          --distribution-id "$WEB_DISTRIBUTION_ID"
+          --paths "/index.html" "/favicon.ico"
