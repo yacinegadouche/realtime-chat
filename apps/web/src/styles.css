@@ -1,3 +1,67 @@
-/* You can add global styles to this file, and also import other style files */
-
 @import 'tailwindcss';
+
+/*
+ * Design tokens. Semantic colors use light-dark(), so they follow the active
+ * color scheme: the system preference by default, or the data-theme attribute
+ * set on <html> when the user picks a theme explicitly.
+ */
+@theme {
+  --color-*: initial;
+
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    sans-serif;
+
+  /* Semantic colors: light value, dark value. */
+  --color-canvas: light-dark(#ffffff, #17231f);
+  --color-surface: light-dark(#f0f7f4, #1f2e29);
+  --color-line: light-dark(#dde7e3, #2c3d37);
+  --color-fg: light-dark(#1f2e29, #f3fff7);
+  --color-fg-muted: light-dark(#5e716b, #b8c9c4);
+  --color-field: light-dark(#e3ede9, #2a3b35);
+  --color-field-line: light-dark(#b8c9c4, #3a4d46);
+  --color-bubble-in: light-dark(#e8f1ed, #2a3b35);
+  --color-selected: light-dark(#d3f5de, #2a4a3b);
+  --color-accent: light-dark(#2e7d50, #4ba671);
+  --color-badge: light-dark(#2e7d50, #c0fdd2);
+  --color-on-badge: light-dark(#ffffff, #1f2e29);
+
+  /* Fixed colors: same value in both themes. */
+  --color-primary: #2e7d50;
+  --color-on-primary: #ffffff;
+  --color-brand: #4ba671;
+  --color-forest: #1f2e29;
+  --color-mint: #c0fdd2;
+  --color-mist: #f3fff7;
+  --color-stone: #b8c9c4;
+  --color-sage: #5e716b;
+  --color-away: #e0a43a;
+  --color-offline: #778983;
+  --color-danger: #c93c37;
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    @apply bg-canvas text-fg antialiased;
+  }
+
+  body {
+    @apply min-h-dvh;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand;
+  }
+}
