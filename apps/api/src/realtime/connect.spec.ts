@@ -34,12 +34,17 @@ describe('connect', () => {
     ]);
   });
 
-  it('does not announce a user who is already online in another tab', async () => {
+  it('announces the user again when they open another tab', async () => {
     await connections.add({ connectionId: 'sarah-phone', userId: 'sarah' });
 
     await handler(connectEvent('sarah-laptop', 'sarah'));
 
-    expect(broadcaster.sent).toEqual([]);
+    expect(broadcaster.sent).toEqual([
+      {
+        connectionIds: ['sarah-phone'],
+        event: { type: 'presence', userId: 'sarah', online: true },
+      },
+    ]);
   });
 
   it('refuses a connection without authorizer context', async () => {
