@@ -21,11 +21,12 @@ function message(clientId: string, senderId: string, sentAt: string): Message {
 
 class FakeMessagesApi {
   history: Message[] = [];
+  peerLastReadAt: string | null = null;
   failSend = false;
   readonly sent: SendMessageInput[] = [];
 
-  loadHistory(): Promise<Message[]> {
-    return Promise.resolve(this.history);
+  loadHistory(): Promise<{ messages: Message[]; peerLastReadAt: string | null }> {
+    return Promise.resolve({ messages: this.history, peerLastReadAt: this.peerLastReadAt });
   }
 
   send(_userId: string, input: SendMessageInput): Promise<Message> {
@@ -138,6 +139,28 @@ describe('ConversationStore', () => {
     });
 
     expect(store.messages().map(({ text }) => text)).toEqual(['live']);
+  });
+
+  it('knows when the other person last read the conversation', async () => {
+    api.peerLastReadAt = '2026-12-06T12:10:00.000Z';
+    await open();
+
+    expect(store.peerReadAt()).toBe('2026-12-06T12:10:00.000Z');
+
+    events.next({
+      type: 'read',
+      conversationId: 'DM#alex#me',
+      userId: 'alex',
+      readAt: '2026-12-06T12:20:00.000Z',
+    });
+    events.next({
+      type: 'read',
+      conversationId: 'DM#alex#me',
+      userId: 'me',
+      readAt: '2026-12-06T12:30:00.000Z',
+    });
+
+    expect(store.peerReadAt()).toBe('2026-12-06T12:20:00.000Z');
   });
 
   it('does not duplicate a message received both live and in the history', async () => {

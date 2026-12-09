@@ -40,6 +40,19 @@ export class InboxStore {
       .subscribe(({ message }) => {
         this.apply(message);
       });
+    // Read in another tab or on another device: clear the badge here too.
+    realtime
+      .on('read')
+      .pipe(takeUntilDestroyed())
+      .subscribe(({ conversationId, userId }) => {
+        if (userId === this.auth.user()?.userId) {
+          this.items.update((items) =>
+            items.map((item) =>
+              item.conversationId === conversationId ? { ...item, unreadCount: 0 } : item,
+            ),
+          );
+        }
+      });
     effect(() => {
       if (!this.auth.isSignedIn()) {
         this.items.set([]);

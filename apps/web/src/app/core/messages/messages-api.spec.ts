@@ -37,9 +37,11 @@ describe('MessagesApi', () => {
   it('loads the history of a conversation', async () => {
     const history = api.history('alex');
 
-    backend.expectOne('https://api.example.com/dm/alex/messages').flush({ messages: [message] });
+    backend
+      .expectOne('https://api.example.com/dm/alex/messages')
+      .flush({ messages: [message], peerLastReadAt: null });
 
-    await expect(history).resolves.toEqual([message]);
+    await expect(history).resolves.toEqual({ messages: [message], peerLastReadAt: null });
   });
 
   it('sends a message', async () => {

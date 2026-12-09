@@ -80,9 +80,13 @@ describe('ConversationPage', () => {
     return { harness, root: routedElement(harness) };
   }
 
-  async function load(harness: RouterTestingHarness, history: object[]) {
+  async function load(
+    harness: RouterTestingHarness,
+    history: object[],
+    readAt: string | null = null,
+  ) {
     backend.expectOne(USERS_URL).flush(people);
-    backend.expectOne(MESSAGES_URL).flush({ messages: history });
+    backend.expectOne(MESSAGES_URL).flush({ messages: history, peerLastReadAt: readAt });
     await harness.fixture.whenStable();
   }
 
@@ -123,8 +127,6 @@ describe('ConversationPage', () => {
     await load(harness, []);
 
     typeInto(root, '#composer', 'Lunch tomorrow?');
-    // The send button is enabled once Angular has seen the text.
-    await harness.fixture.whenStable();
     submitForm(root);
     await harness.fixture.whenStable();
 
@@ -140,8 +142,6 @@ describe('ConversationPage', () => {
     await load(harness, []);
 
     typeInto(root, '#composer', 'Hello?');
-    // The send button is enabled once Angular has seen the text.
-    await harness.fixture.whenStable();
     submitForm(root);
     backend
       .expectOne((req) => req.method === 'POST')
@@ -171,6 +171,17 @@ describe('ConversationPage', () => {
     expect(textOf(root, '[role="log"] .sr-only')).toBe('alex is typing');
   });
 
+  it('sends with Enter right after the last keystroke', async () => {
+    const { harness, root } = await render();
+    await load(harness, []);
+
+    typeInto(root, '#composer', 'Quick one');
+    submitForm(root);
+
+    expect(backend.match((req) => req.method === 'POST')).toHaveLength(1);
+    expect(root.querySelector<HTMLInputElement>('#composer')?.value).toBe('');
+  });
+
   it('tells the other person while the user types', async () => {
     const { harness, root } = await render();
     await load(harness, []);
@@ -181,11 +192,36 @@ describe('ConversationPage', () => {
     expect(sent).toEqual([{ action: 'typing', to: 'alex' }]);
   });
 
+  it('shows Delivered under my last message until it is read', async () => {
+    const { harness, root } = await render();
+
+    await load(harness, [message('Hey Sarah!', 'alex'), message('Lunch tomorrow?', 'me')]);
+
+    expect(textOf(root, '[role="log"] p.text-right')).toBe('Delivered');
+  });
+
+  it('shows Read with the time once the other person has seen my last message', async () => {
+    const { harness, root } = await render();
+    await load(harness, [message('Lunch tomorrow?', 'me')], '2026-12-06T12:00:00.000Z');
+
+    expect(textOf(root, '[role="log"] p.text-right')).toMatch(/^Read /);
+  });
+
+  it('shows no receipt once the other person has replied', async () => {
+    const { harness, root } = await render();
+
+    await load(harness, [message('Lunch tomorrow?', 'me'), message('Sure!', 'alex')]);
+
+    expect(root.querySelector('[role="log"] p.text-right')).toBeNull();
+  });
+
   it('explains when the person does not exist', async () => {
     const { harness, root } = await render('/dm/ghost');
 
     backend.expectOne(USERS_URL).flush(people);
-    backend.expectOne('https://api.example.com/dm/ghost/messages').flush({ messages: [] });
+    backend
+      .expectOne('https://api.example.com/dm/ghost/messages')
+      .flush({ messages: [], peerLastReadAt: null });
     await harness.fixture.whenStable();
 
     expect(textOf(root, 'main h1')).toBe('Conversation not found');
