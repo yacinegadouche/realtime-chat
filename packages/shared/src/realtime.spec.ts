@@ -1,4 +1,4 @@
-import { serverEventSchema } from './realtime';
+import { serverEventSchema, typingActionSchema } from './realtime';
 
 describe('serverEventSchema', () => {
   it('accepts a presence event', () => {
@@ -30,4 +30,17 @@ describe('serverEventSchema', () => {
   ])('rejects %j', (event) => {
     expect(serverEventSchema.safeParse(event).success).toBe(false);
   });
+});
+
+describe('typingActionSchema', () => {
+  it('accepts a typing action for someone', () => {
+    expect(typingActionSchema.safeParse({ action: 'typing', to: 'alex' }).success).toBe(true);
+  });
+
+  it.each([{ action: 'typing' }, { action: 'typing', to: '' }, { action: 'ping', to: 'alex' }])(
+    'rejects %j',
+    (action) => {
+      expect(typingActionSchema.safeParse(action).success).toBe(false);
+    },
+  );
 });

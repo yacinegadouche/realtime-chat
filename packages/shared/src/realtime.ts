@@ -14,14 +14,30 @@ export const messageEventSchema = z.object({
   message: messageSchema,
 });
 
+/** The other person is typing in a conversation. Never stored: it only matters right now. */
+export const typingEventSchema = z.object({
+  type: z.literal('typing'),
+  conversationId: z.string(),
+  userId: z.string(),
+});
+
 /** Every event the server pushes over the WebSocket. Grows with each realtime feature. */
 export const serverEventSchema = z.discriminatedUnion('type', [
   presenceEventSchema,
   messageEventSchema,
+  typingEventSchema,
 ]);
+
+/** Sent by the browser over the WebSocket while its user types a message to `to`. */
+export const typingActionSchema = z.object({
+  action: z.literal('typing'),
+  to: z.string().check(z.minLength(1)),
+});
 
 export type PresenceEvent = z.infer<typeof presenceEventSchema>;
 export type MessageEvent = z.infer<typeof messageEventSchema>;
+export type TypingEvent = z.infer<typeof typingEventSchema>;
+export type TypingAction = z.infer<typeof typingActionSchema>;
 export type ServerEvent = z.infer<typeof serverEventSchema>;
 
 /** Response of GET /presence: who is online right now. */
