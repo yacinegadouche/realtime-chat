@@ -14,7 +14,10 @@ describe('parseBody', () => {
 
   it.each([
     ['not json', 'The request body must be valid JSON.'],
-    [JSON.stringify({ text: '', clientId: 'x' }), 'Write a message first.'],
+    [
+      JSON.stringify({ text: '', clientId: '0b9e7d4c-3f1a-4c55-9b7e-2d6f1a8c9e01' }),
+      'Write a message first.',
+    ],
   ])('answers 400 for %s', (body, message) => {
     expect(() => parseBody(authenticatedEvent(claims, { body }), sendMessageSchema)).toThrow(
       new HttpError(400, message),

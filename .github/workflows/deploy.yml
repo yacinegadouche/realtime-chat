@@ -32,6 +32,7 @@ jobs:
       user_pool_client_id: ${{ steps.outputs.outputs.user_pool_client_id }}
       api_url: ${{ steps.outputs.outputs.api_url }}
       websocket_url: ${{ steps.outputs.outputs.websocket_url }}
+      media_url: ${{ steps.outputs.outputs.media_url }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -84,6 +85,7 @@ jobs:
             echo "user_pool_client_id=$(terraform output -raw cognito_user_pool_client_id)"
             echo "api_url=$(terraform output -raw api_url)"
             echo "websocket_url=$(terraform output -raw websocket_url)"
+            echo "media_url=$(terraform output -raw media_url)"
           } >> "$GITHUB_OUTPUT"
 
       - name: Smoke test the API
@@ -111,6 +113,7 @@ jobs:
       USER_POOL_CLIENT_ID: ${{ needs.infrastructure.outputs.user_pool_client_id }}
       API_URL: ${{ needs.infrastructure.outputs.api_url }}
       WEBSOCKET_URL: ${{ needs.infrastructure.outputs.websocket_url }}
+      MEDIA_URL: ${{ needs.infrastructure.outputs.media_url }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -137,7 +140,8 @@ jobs:
           --arg userPoolClientId "$USER_POOL_CLIENT_ID"
           --arg apiUrl "$API_URL"
           --arg websocketUrl "$WEBSOCKET_URL"
-          '{region: $region, userPoolId: $userPoolId, userPoolClientId: $userPoolClientId, apiUrl: $apiUrl, websocketUrl: $websocketUrl}'
+          --arg mediaUrl "$MEDIA_URL"
+          '{region: $region, userPoolId: $userPoolId, userPoolClientId: $userPoolClientId, apiUrl: $apiUrl, websocketUrl: $websocketUrl, mediaUrl: $mediaUrl}'
           > "$BUILD_DIR/config.json"
 
       - name: Configure AWS credentials

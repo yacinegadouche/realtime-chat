@@ -77,6 +77,28 @@ describe('sendDirectMessage', () => {
     ]);
   });
 
+  it('sends a photo uploaded by the sender, and shows it as a photo in both lists', async () => {
+    const image = { key: `media/sarah/${CLIENT_ID}.jpg`, width: 1600, height: 1200 };
+
+    const response = await send('alex', { text: '', clientId: CLIENT_ID, image });
+
+    expect(response.statusCode).toBe(201);
+    expect(messages.messages[0]?.image).toEqual(image);
+    expect((await messages.listForUser('alex'))[0]?.lastMessage).toMatchObject({
+      text: '',
+      hasImage: true,
+    });
+  });
+
+  it("refuses a photo from someone else's folder", async () => {
+    const image = { key: `media/maya/${CLIENT_ID}.jpg`, width: 10, height: 10 };
+
+    const response = await send('alex', { text: 'look', clientId: CLIENT_ID, image });
+
+    expect(response.statusCode).toBe(400);
+    expect(messages.messages).toEqual([]);
+  });
+
   it('refuses a message to yourself', async () => {
     const response = await send('sarah', { text: 'Hi me', clientId: CLIENT_ID });
 

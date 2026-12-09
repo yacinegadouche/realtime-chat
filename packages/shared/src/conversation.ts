@@ -9,6 +9,8 @@ export const conversationSummarySchema = z.object({
     text: z.string(),
     senderId: z.string(),
     sentAt: z.iso.datetime(),
+    /** The last message was a photo. */
+    hasImage: z.optional(z.boolean()),
   }),
   unreadCount: z.number(),
 });

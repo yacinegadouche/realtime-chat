@@ -14,6 +14,8 @@ import { RUNTIME_CONFIG } from '../../core/config/runtime-config';
 import { TEST_RUNTIME_CONFIG } from '../../core/config/testing/test-runtime-config';
 import { PresenceStore } from '../../core/realtime/presence-store';
 import { RealtimeClient } from '../../core/realtime/realtime-client';
+import { IMAGE_PROCESSOR, PhotoError } from '../../core/uploads/image-processor';
+import { UploadsApi } from '../../core/uploads/uploads-api';
 import { routedElement, submitForm, textOf, typeInto } from '../../testing/dom';
 import { ConversationPage } from './conversation-page';
 
@@ -41,11 +43,19 @@ describe('ConversationPage', () => {
   let events: Subject<ServerEvent>;
   let opened: string[];
   let sent: unknown[];
+  let processImage: (file: File) => Promise<unknown>;
 
   async function render(url = '/dm/alex') {
     events = new Subject();
     opened = [];
     sent = [];
+    processImage = () =>
+      Promise.resolve({
+        blob: new Blob(['photo']),
+        contentType: 'image/jpeg',
+        width: 4,
+        height: 3,
+      });
     const gateway = new FakeAuthGateway();
     gateway.user = { userId: 'me', username: 'sarah' };
     TestBed.configureTestingModule({
@@ -63,6 +73,13 @@ describe('ConversationPage', () => {
             opened: new Subject<void>(),
             on: (type: string) => events.pipe(filter((event) => event.type === type)),
             send: (action: unknown) => sent.push(action),
+          },
+        },
+        { provide: IMAGE_PROCESSOR, useValue: (file: File) => processImage(file) },
+        {
+          provide: UploadsApi,
+          useValue: {
+            upload: () => Promise.resolve('media/me/0b9e7d4c-3f1a-4c55-9b7e-2d6f1a8c9e01.jpg'),
           },
         },
         provideHttpClient(),
@@ -213,6 +230,63 @@ describe('ConversationPage', () => {
     await load(harness, [message('Lunch tomorrow?', 'me'), message('Sure!', 'alex')]);
 
     expect(root.querySelector('[role="log"] p.text-right')).toBeNull();
+  });
+
+  async function pickPhoto(root: HTMLElement): Promise<void> {
+    const input = root.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!input) {
+      throw new Error('No photo picker');
+    }
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: [new File(['photo'], 'view.jpg', { type: 'image/jpeg' })],
+    });
+    input.dispatchEvent(new Event('change'));
+    await new Promise((resolve) => setTimeout(resolve));
+  }
+
+  it('shows a picked photo right away and sends it with the typed caption', async () => {
+    const { harness, root } = await render();
+    await load(harness, []);
+    typeInto(root, '#composer', 'The view');
+
+    await pickPhoto(root);
+    await harness.fixture.whenStable();
+
+    expect(root.querySelector('[role="log"] img')?.getAttribute('alt')).toBe('Photo you sent');
+    const request = backend.expectOne((req) => req.method === 'POST' && req.url === MESSAGES_URL);
+    expect(request.request.body).toMatchObject({
+      text: 'The view',
+      image: { key: 'media/me/0b9e7d4c-3f1a-4c55-9b7e-2d6f1a8c9e01.jpg', width: 4, height: 3 },
+    });
+  });
+
+  it('explains why a photo cannot be sent', async () => {
+    const { harness, root } = await render();
+    await load(harness, []);
+    processImage = () =>
+      Promise.reject(new PhotoError('This photo is too large. The limit is 5 MB.'));
+
+    await pickPhoto(root);
+    await harness.fixture.whenStable();
+
+    expect(textOf(root, 'p[role="alert"]')).toBe('This photo is too large. The limit is 5 MB.');
+  });
+
+  it('shows photos received from the other person from the media address', async () => {
+    const { harness, root } = await render();
+    await load(harness, [
+      {
+        ...message('', 'alex'),
+        image: { key: 'media/alex/0b9e7d4c-3f1a-4c55-9b7e-2d6f1a8c9e01.jpg', width: 4, height: 3 },
+      },
+    ]);
+
+    const image = root.querySelector('[role="log"] img');
+    expect(image?.getAttribute('src')).toBe(
+      'https://cdn.example.com/media/alex/0b9e7d4c-3f1a-4c55-9b7e-2d6f1a8c9e01.jpg',
+    );
+    expect(image?.getAttribute('alt')).toBe('Photo from alex');
   });
 
   it('explains when the person does not exist', async () => {

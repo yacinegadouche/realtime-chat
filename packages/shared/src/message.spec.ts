@@ -17,6 +17,22 @@ describe('sendMessageSchema', () => {
     expect(sendMessageSchema.safeParse(input).error?.issues[0]?.message).toBe(message);
   });
 
+  it('accepts a photo without text', () => {
+    const image = { key: `media/sarah/${clientId}.jpg`, width: 1600, height: 1200 };
+
+    expect(sendMessageSchema.parse({ text: '', clientId, image })).toEqual({
+      text: '',
+      clientId,
+      image,
+    });
+  });
+
+  it('rejects a photo stored outside the media folder', () => {
+    const image = { key: 'web/index.html', width: 10, height: 10 };
+
+    expect(sendMessageSchema.safeParse({ text: 'look', clientId, image }).success).toBe(false);
+  });
+
   it('requires a client id', () => {
     expect(sendMessageSchema.safeParse({ text: 'hello', clientId: 'nope' }).success).toBe(false);
   });

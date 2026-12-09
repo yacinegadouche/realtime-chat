@@ -23,7 +23,12 @@ export class DynamoDbMessageRepository implements MessageRepository {
     message: Message,
     { sender, recipient }: { sender: Participant; recipient: Participant },
   ): Promise<void> {
-    const lastMessage = { text: message.text, senderId: message.senderId, sentAt: message.sentAt };
+    const lastMessage = {
+      text: message.text,
+      senderId: message.senderId,
+      sentAt: message.sentAt,
+      ...(message.image && { hasImage: true }),
+    };
     const summary = (owner: Participant, peer: Participant) => ({
       TableName: this.tableName,
       Key: { PK: `USER#${owner.userId}`, SK: `CONV#${message.conversationId}` },

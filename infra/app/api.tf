@@ -6,6 +6,7 @@ locals {
   # - table_actions: the DynamoDB actions it may call (least privilege).
   # - manage_connections: whether it pushes messages to WebSocket connections.
   # - verifies_tokens: whether it needs the Cognito settings to verify access tokens.
+  # - media_uploads: whether it signs photo uploads to the media bucket.
   api_functions = {
     health = {
       http_route         = "GET /health"
@@ -14,6 +15,7 @@ locals {
       table_actions      = []
       manage_connections = false
       verifies_tokens    = false
+      media_uploads      = false
     }
     list-users = {
       http_route         = "GET /users"
@@ -22,6 +24,7 @@ locals {
       table_actions      = ["dynamodb:Query"]
       manage_connections = false
       verifies_tokens    = false
+      media_uploads      = false
     }
     register-profile = {
       http_route         = "PUT /users/me"
@@ -30,6 +33,7 @@ locals {
       table_actions      = ["dynamodb:PutItem", "dynamodb:GetItem"]
       manage_connections = false
       verifies_tokens    = false
+      media_uploads      = false
     }
     list-online = {
       http_route         = "GET /presence"
@@ -38,6 +42,7 @@ locals {
       table_actions      = ["dynamodb:Query"]
       manage_connections = false
       verifies_tokens    = false
+      media_uploads      = false
     }
     list-direct-messages = {
       http_route         = "GET /dm/{userId}/messages"
@@ -46,6 +51,7 @@ locals {
       table_actions      = ["dynamodb:Query", "dynamodb:GetItem"]
       manage_connections = false
       verifies_tokens    = false
+      media_uploads      = false
     }
     send-direct-message = {
       http_route         = "POST /dm/{userId}/messages"
@@ -54,6 +60,7 @@ locals {
       table_actions      = ["dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:GetItem", "dynamodb:Query", "dynamodb:DeleteItem"]
       manage_connections = true
       verifies_tokens    = false
+      media_uploads      = false
     }
     list-conversations = {
       http_route         = "GET /conversations"
@@ -62,6 +69,7 @@ locals {
       table_actions      = ["dynamodb:Query"]
       manage_connections = false
       verifies_tokens    = false
+      media_uploads      = false
     }
     mark-conversation-read = {
       http_route         = "POST /dm/{userId}/read"
@@ -70,6 +78,16 @@ locals {
       table_actions      = ["dynamodb:UpdateItem", "dynamodb:Query", "dynamodb:DeleteItem"]
       manage_connections = true
       verifies_tokens    = false
+      media_uploads      = false
+    }
+    create-upload = {
+      http_route         = "POST /uploads"
+      ws_route           = null
+      public             = false
+      table_actions      = []
+      manage_connections = false
+      verifies_tokens    = false
+      media_uploads      = true
     }
     ws-authorize = {
       http_route         = null
@@ -78,6 +96,7 @@ locals {
       table_actions      = []
       manage_connections = false
       verifies_tokens    = true
+      media_uploads      = false
     }
     ws-connect = {
       http_route         = null
@@ -86,6 +105,7 @@ locals {
       table_actions      = ["dynamodb:PutItem", "dynamodb:DeleteItem", "dynamodb:Query"]
       manage_connections = true
       verifies_tokens    = false
+      media_uploads      = false
     }
     ws-disconnect = {
       http_route         = null
@@ -94,6 +114,7 @@ locals {
       table_actions      = ["dynamodb:DeleteItem", "dynamodb:Query"]
       manage_connections = true
       verifies_tokens    = false
+      media_uploads      = false
     }
     ws-typing = {
       http_route         = null
@@ -102,6 +123,7 @@ locals {
       table_actions      = ["dynamodb:Query", "dynamodb:DeleteItem"]
       manage_connections = true
       verifies_tokens    = false
+      media_uploads      = false
     }
     ws-default = {
       http_route         = null
@@ -110,6 +132,7 @@ locals {
       table_actions      = []
       manage_connections = false
       verifies_tokens    = false
+      media_uploads      = false
     }
   }
 
@@ -163,6 +186,16 @@ data "aws_iam_policy_document" "api" {
   }
 
   dynamic "statement" {
+    for_each = each.value.media_uploads ? [1] : []
+
+    content {
+      sid       = "UploadPhotos"
+      actions   = ["s3:PutObject"]
+      resources = ["${aws_s3_bucket.media.arn}/media/*"]
+    }
+  }
+
+  dynamic "statement" {
     for_each = each.value.manage_connections ? [1] : []
 
     content {
@@ -208,6 +241,7 @@ resource "aws_lambda_function" "api" {
         NODE_OPTIONS = "--enable-source-maps"
       },
       each.value.manage_connections ? { WEBSOCKET_ENDPOINT = local.websocket_management_endpoint } : {},
+      each.value.media_uploads ? { MEDIA_BUCKET = aws_s3_bucket.media.bucket } : {},
       each.value.verifies_tokens ? {
         USER_POOL_ID        = aws_cognito_user_pool.main.id
         USER_POOL_CLIENT_ID = aws_cognito_user_pool_client.web.id
