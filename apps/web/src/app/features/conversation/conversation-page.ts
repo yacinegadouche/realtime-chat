@@ -16,6 +16,7 @@ import { MESSAGE_MAX_LENGTH } from '@realtime-chat/shared';
 import { AuthStore } from '../../core/auth/auth-store';
 import { InboxStore } from '../../core/conversations/inbox-store';
 import { PresenceStore } from '../../core/realtime/presence-store';
+import { TypingStore } from '../../core/realtime/typing-store';
 import { UsersApi } from '../../core/users/users-api';
 import { Avatar } from '../../shared/ui/avatar/avatar';
 import { Button } from '../../shared/ui/button/button';
@@ -126,6 +127,25 @@ import { type MessageRow, bubbleShape, layoutMessages } from './message-layout';
               </button>
             }
           }
+          @if (peerTyping()) {
+            <div class="mt-2.5 flex">
+              <span
+                class="flex items-center gap-1 rounded-[18px] bg-bubble-in px-3.5 py-3 text-fg-muted"
+                aria-hidden="true"
+              >
+                <span
+                  class="size-[7px] animate-bounce rounded-full bg-current motion-reduce:animate-none"
+                ></span>
+                <span
+                  class="size-[7px] animate-bounce rounded-full bg-current [animation-delay:150ms] motion-reduce:animate-none"
+                ></span>
+                <span
+                  class="size-[7px] animate-bounce rounded-full bg-current [animation-delay:300ms] motion-reduce:animate-none"
+                ></span>
+              </span>
+              <span class="sr-only">{{ peer()?.username }} is typing</span>
+            </div>
+          }
         </section>
 
         <form
@@ -146,7 +166,7 @@ import { type MessageRow, bubbleShape, layoutMessages } from './message-layout';
               class="min-w-0 flex-1 bg-transparent text-[17px] text-fg outline-none placeholder:text-fg-muted"
               [maxLength]="maxLength"
               [value]="draft()"
-              (input)="draft.set(composer.value)"
+              (input)="onInput(composer.value)"
             />
             <button
               type="submit"
@@ -182,6 +202,7 @@ export class ConversationPage {
   private readonly auth = inject(AuthStore);
   private readonly inbox = inject(InboxStore);
   private readonly presence = inject(PresenceStore);
+  private readonly typing = inject(TypingStore);
   private readonly directory = inject(UsersApi).directory();
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   private readonly composer = viewChild<ElementRef<HTMLInputElement>>('composer');
@@ -201,6 +222,7 @@ export class ConversationPage {
   protected readonly peerStatus = computed(() =>
     this.presence.online().has(this.userId()) ? 'online' : 'offline',
   );
+  protected readonly peerTyping = computed(() => this.typing.typing().has(this.userId()));
   protected readonly rows = computed(() =>
     layoutMessages(this.store.messages(), this.auth.user()?.userId),
   );
@@ -219,6 +241,7 @@ export class ConversationPage {
     // Keep the latest message in view whenever the list changes.
     afterRenderEffect(() => {
       this.rows();
+      this.peerTyping();
       const element = this.scroller()?.nativeElement;
       if (element) {
         element.scrollTop = element.scrollHeight;
@@ -233,8 +256,16 @@ export class ConversationPage {
       return;
     }
     this.draft.set('');
+    this.typing.sent(this.userId());
     this.composer()?.nativeElement.focus();
     void this.store.send(text);
+  }
+
+  protected onInput(value: string): void {
+    this.draft.set(value);
+    if (value.trim()) {
+      this.typing.notify(this.userId());
+    }
   }
 
   protected rowClasses(row: MessageRow, isFirstRow: boolean): string {

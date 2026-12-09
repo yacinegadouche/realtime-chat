@@ -3,6 +3,7 @@ import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthStore } from '../../core/auth/auth-store';
 import { InboxStore } from '../../core/conversations/inbox-store';
 import { PresenceStore } from '../../core/realtime/presence-store';
+import { TypingStore } from '../../core/realtime/typing-store';
 import { Avatar } from '../../shared/ui/avatar/avatar';
 import { Button } from '../../shared/ui/button/button';
 import { ThemeToggle } from '../../shared/ui/theme-toggle/theme-toggle';
@@ -126,12 +127,16 @@ import { conversationTimeLabel } from './time-label';
                         </span>
                       </span>
                       <span class="flex items-center justify-between gap-2">
-                        <span
-                          class="line-clamp-2 text-[15px] leading-snug"
-                          [class]="row.unreadCount ? 'text-fg' : 'text-fg-muted'"
-                        >
-                          {{ row.preview }}
-                        </span>
+                        @if (row.typing) {
+                          <span class="text-[15px] leading-snug text-accent italic">typing…</span>
+                        } @else {
+                          <span
+                            class="line-clamp-2 text-[15px] leading-snug"
+                            [class]="row.unreadCount ? 'text-fg' : 'text-fg-muted'"
+                          >
+                            {{ row.preview }}
+                          </span>
+                        }
                         @if (row.unreadCount) {
                           <span
                             class="grid h-[22px] min-w-[22px] flex-none place-items-center rounded-full bg-badge px-1.5 text-[13px] font-bold text-on-badge"
@@ -170,6 +175,7 @@ export class InboxPanel {
   protected readonly inbox = inject(InboxStore);
   private readonly auth = inject(AuthStore);
   private readonly presence = inject(PresenceStore);
+  private readonly typing = inject(TypingStore);
   private readonly router = inject(Router);
 
   protected readonly query = signal('');
@@ -180,6 +186,7 @@ export class InboxPanel {
   protected readonly rows = computed(() => {
     const me = this.auth.user()?.userId;
     const online = this.presence.online();
+    const typing = this.typing.typing();
     const query = this.query().trim().toLowerCase();
     return this.inbox
       .conversations()
@@ -187,6 +194,7 @@ export class InboxPanel {
       .map((conversation) => ({
         ...conversation,
         online: online.has(conversation.peerId),
+        typing: typing.has(conversation.peerId),
         time: conversationTimeLabel(new Date(conversation.lastMessage.sentAt)),
         preview:
           conversation.lastMessage.senderId === me

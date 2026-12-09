@@ -8,6 +8,7 @@ import { AuthStore } from '../../core/auth/auth-store';
 import { FakeAuthGateway } from '../../core/auth/testing/fake-auth-gateway';
 import { InboxStore } from '../../core/conversations/inbox-store';
 import { PresenceStore } from '../../core/realtime/presence-store';
+import { TypingStore } from '../../core/realtime/typing-store';
 import { routedElement, textOf } from '../../testing/dom';
 import { InboxPanel } from './inbox-panel';
 
@@ -24,6 +25,7 @@ function summary(peerId: string, senderId: string, text: string, unreadCount: nu
 describe('InboxPanel', () => {
   const conversations = signal<ConversationSummary[]>([]);
   const status = signal<'idle' | 'loading' | 'loaded' | 'error'>('loaded');
+  const typing = signal<ReadonlySet<string>>(new Set());
 
   async function render(url = '/') {
     const gateway = new FakeAuthGateway();
@@ -33,6 +35,7 @@ describe('InboxPanel', () => {
         { provide: AuthGateway, useValue: gateway },
         { provide: InboxStore, useValue: { conversations, status, load: () => undefined } },
         { provide: PresenceStore, useValue: { online: signal(new Set(['alex'])) } },
+        { provide: TypingStore, useValue: { typing } },
         provideRouter([
           { path: '', component: InboxPanel },
           { path: 'dm/:userId', component: InboxPanel },
@@ -72,6 +75,17 @@ describe('InboxPanel', () => {
     expect(maya.textContent).toContain('You there?');
     expect(alex.textContent).toContain('You: See you tomorrow');
     expect(alex.querySelector('[aria-label="alex, Online"]')).not.toBeNull();
+  });
+
+  it('shows who is typing instead of their last message', async () => {
+    conversations.set([summary('maya', 'maya', 'You there?', 0)]);
+    typing.set(new Set(['maya']));
+    const { root } = await render();
+
+    expect(row(root, 0).textContent).toContain('typing…');
+    expect(row(root, 0).textContent).not.toContain('You there?');
+
+    typing.set(new Set());
   });
 
   it('highlights the open conversation', async () => {

@@ -40,10 +40,12 @@ describe('ConversationPage', () => {
   let backend: HttpTestingController;
   let events: Subject<ServerEvent>;
   let opened: string[];
+  let sent: unknown[];
 
   async function render(url = '/dm/alex') {
     events = new Subject();
     opened = [];
+    sent = [];
     const gateway = new FakeAuthGateway();
     gateway.user = { userId: 'me', username: 'sarah' };
     TestBed.configureTestingModule({
@@ -60,6 +62,7 @@ describe('ConversationPage', () => {
           useValue: {
             opened: new Subject<void>(),
             on: (type: string) => events.pipe(filter((event) => event.type === type)),
+            send: (action: unknown) => sent.push(action),
           },
         },
         provideHttpClient(),
@@ -156,6 +159,26 @@ describe('ConversationPage', () => {
     await harness.fixture.whenStable();
 
     expect(bubbles(root)).toEqual(['Are you free?']);
+  });
+
+  it('shows when the other person is typing', async () => {
+    const { harness, root } = await render();
+    await load(harness, []);
+
+    events.next({ type: 'typing', conversationId: 'DM#alex#me', userId: 'alex' });
+    await harness.fixture.whenStable();
+
+    expect(textOf(root, '[role="log"] .sr-only')).toBe('alex is typing');
+  });
+
+  it('tells the other person while the user types', async () => {
+    const { harness, root } = await render();
+    await load(harness, []);
+
+    typeInto(root, '#composer', 'Hel');
+    typeInto(root, '#composer', 'Hello');
+
+    expect(sent).toEqual([{ action: 'typing', to: 'alex' }]);
   });
 
   it('explains when the person does not exist', async () => {
