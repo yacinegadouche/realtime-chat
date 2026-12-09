@@ -66,6 +66,17 @@ describe('sendDirectMessage', () => {
     ]);
   });
 
+  it('adds the conversation to both lists, unread for the recipient only', async () => {
+    await send('alex', { text: 'Hey Alex!', clientId: CLIENT_ID });
+
+    expect(await messages.listForUser('alex')).toMatchObject([
+      { peerId: 'sarah', peerUsername: 'sarah', unreadCount: 1 },
+    ]);
+    expect(await messages.listForUser('sarah')).toMatchObject([
+      { peerId: 'alex', peerUsername: 'alex', unreadCount: 0 },
+    ]);
+  });
+
   it('refuses a message to yourself', async () => {
     const response = await send('sarah', { text: 'Hi me', clientId: CLIENT_ID });
 

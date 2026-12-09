@@ -23,13 +23,14 @@ interface Dependencies {
 export function sendDirectMessage(dependencies: Dependencies) {
   const { users, messages, connections, broadcaster, now, newId } = dependencies;
   return withErrorHandling(async (event: AuthenticatedEvent): Promise<HttpResponse> => {
-    const { userId } = callerOf(event);
+    const { userId, username } = callerOf(event);
     const recipientId = pathParameter(event, 'userId');
     if (recipientId === userId) {
       throw new HttpError(400, 'You cannot send a message to yourself.');
     }
     const { text, clientId } = parseBody(event, sendMessageSchema);
-    if (!(await users.get(recipientId))) {
+    const recipient = await users.get(recipientId);
+    if (!recipient) {
       throw new HttpError(404, 'This user does not exist.');
     }
 
@@ -41,7 +42,10 @@ export function sendDirectMessage(dependencies: Dependencies) {
       sentAt: now().toISOString(),
       clientId,
     };
-    await messages.save(message);
+    await messages.save(message, {
+      sender: { userId, username },
+      recipient: { userId: recipient.userId, username: recipient.username },
+    });
 
     const [senderConnections, recipientConnections] = await Promise.all([
       connections.listForUser(userId),

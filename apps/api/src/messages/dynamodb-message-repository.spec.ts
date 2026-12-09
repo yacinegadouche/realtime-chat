@@ -1,5 +1,5 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient, PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
+import { DynamoDBDocumentClient, QueryCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import { mockClient } from 'aws-sdk-client-mock';
 import { DynamoDbMessageRepository } from './dynamodb-message-repository';
 
@@ -25,17 +25,24 @@ describe('DynamoDbMessageRepository', () => {
     dynamo.reset();
   });
 
-  it('stores a message under its conversation, sorted by time', async () => {
-    dynamo.on(PutCommand).resolves({});
+  it('stores the message and both conversation summaries in one transaction', async () => {
+    dynamo.on(TransactWriteCommand).resolves({});
     const sent = message('m1', '2026-12-06T12:00:00.000Z');
 
-    await repository.save(sent);
-
-    expect(dynamo.commandCalls(PutCommand)[0]?.args[0].input.Item).toEqual({
-      PK: 'CONV#DM#alex#sarah',
-      SK: 'MSG#2026-12-06T12:00:00.000Z#m1',
-      ...sent,
+    await repository.save(sent, {
+      sender: { userId: 'sarah', username: 'sarah' },
+      recipient: { userId: 'alex', username: 'alex' },
     });
+
+    const items = dynamo.commandCalls(TransactWriteCommand)[0]?.args[0].input.TransactItems ?? [];
+    expect(items.map((item) => String(item.Put?.Item?.SK ?? item.Update?.Key?.PK))).toEqual([
+      'MSG#2026-12-06T12:00:00.000Z#m1',
+      'USER#sarah',
+      'USER#alex',
+    ]);
+    expect(items[1]?.Update?.UpdateExpression).toContain('if_not_exists(unreadCount, :zero)');
+    expect(items[2]?.Update?.UpdateExpression).toContain('ADD unreadCount :one');
+    expect(items[2]?.Update?.ExpressionAttributeValues?.[':peerUsername']).toBe('sarah');
   });
 
   it('reads the latest messages and returns them oldest first', async () => {
