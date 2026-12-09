@@ -39,3 +39,8 @@ output "websocket_url" {
   description = "URL the web app opens its realtime connection to."
   value       = aws_apigatewayv2_stage.websocket.invoke_url
 }
+
+output "media_url" {
+  description = "Base URL photos are served from, followed by their key."
+  value       = "https://${aws_cloudfront_distribution.web.domain_name}/"
+}
