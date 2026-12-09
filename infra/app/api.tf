@@ -39,6 +39,22 @@ locals {
       manage_connections = false
       verifies_tokens    = false
     }
+    list-direct-messages = {
+      http_route         = "GET /dm/{userId}/messages"
+      ws_route           = null
+      public             = false
+      table_actions      = ["dynamodb:Query"]
+      manage_connections = false
+      verifies_tokens    = false
+    }
+    send-direct-message = {
+      http_route         = "POST /dm/{userId}/messages"
+      ws_route           = null
+      public             = false
+      table_actions      = ["dynamodb:PutItem", "dynamodb:GetItem", "dynamodb:Query", "dynamodb:DeleteItem"]
+      manage_connections = true
+      verifies_tokens    = false
+    }
     ws-authorize = {
       http_route         = null
       ws_route           = null
