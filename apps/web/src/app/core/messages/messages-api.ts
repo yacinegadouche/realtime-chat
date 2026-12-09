@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import {
   type Message,
+  type MessageHistory,
   type SendMessageInput,
   messageHistorySchema,
   messageSchema,
@@ -15,10 +16,10 @@ export class MessagesApi {
   private readonly http = inject(HttpClient);
   private readonly url = injectApiUrl();
 
-  /** The latest messages with another user, oldest first. */
-  async history(userId: string): Promise<Message[]> {
+  /** The latest messages with another user, oldest first, and when they last read them. */
+  async history(userId: string): Promise<MessageHistory> {
     const body = await firstValueFrom(this.http.get<unknown>(this.url(this.path(userId))));
-    return messageHistorySchema.parse(body).messages;
+    return messageHistorySchema.parse(body);
   }
 
   async send(userId: string, input: SendMessageInput): Promise<Message> {

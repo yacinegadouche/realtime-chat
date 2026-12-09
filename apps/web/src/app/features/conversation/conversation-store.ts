@@ -24,9 +24,12 @@ export class ConversationStore {
   private readonly peerId = signal<string | null>(null);
   private readonly items = signal<ConversationMessage[]>([]);
   private readonly loadState = signal<'idle' | 'loading' | 'loaded' | 'error'>('idle');
+  private readonly peerLastReadAt = signal<string | null>(null);
 
   readonly messages = this.items.asReadonly();
   readonly status = this.loadState.asReadonly();
+  /** When the other person last read the conversation, for read receipts. */
+  readonly peerReadAt = this.peerLastReadAt.asReadonly();
 
   private readonly conversationId = computed(() => {
     const me = this.auth.user()?.userId;
@@ -44,6 +47,14 @@ export class ConversationStore {
           this.upsert(message);
         }
       });
+    realtime
+      .on('read')
+      .pipe(takeUntilDestroyed())
+      .subscribe(({ conversationId, userId, readAt }) => {
+        if (conversationId === this.conversationId() && userId === this.peerId()) {
+          this.peerLastReadAt.set(readAt);
+        }
+      });
     // Messages may have been missed while disconnected: reload the history on reconnection.
     realtime.opened.pipe(takeUntilDestroyed()).subscribe(() => {
       if (this.peerId()) {
@@ -55,6 +66,7 @@ export class ConversationStore {
   open(peerId: string): void {
     this.peerId.set(peerId);
     this.items.set([]);
+    this.peerLastReadAt.set(null);
     void this.load();
   }
 
@@ -67,7 +79,8 @@ export class ConversationStore {
       this.loadState.set('loading');
     }
     try {
-      const history = await this.api.history(peer);
+      const { messages: history, peerLastReadAt } = await this.api.history(peer);
+      this.peerLastReadAt.set(peerLastReadAt);
       const confirmed = history.map((message) => ({ ...message, status: 'sent' as const }));
       const known = new Set(confirmed.map(({ clientId }) => clientId));
       // Keep messages the history does not have yet: pending, failed or just received.

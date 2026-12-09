@@ -20,6 +20,7 @@ import { TypingStore } from '../../core/realtime/typing-store';
 import { UsersApi } from '../../core/users/users-api';
 import { Avatar } from '../../shared/ui/avatar/avatar';
 import { Button } from '../../shared/ui/button/button';
+import { conversationTimeLabel } from '../inbox/time-label';
 import { ConversationStore } from './conversation-store';
 import { type MessageRow, bubbleShape, layoutMessages } from './message-layout';
 
@@ -117,6 +118,17 @@ import { type MessageRow, bubbleShape, layoutMessages } from './message-layout';
             <div class="flex" [class]="rowClasses(row, $first)">
               <p [class]="bubbleClasses(row)">{{ row.message.text }}</p>
             </div>
+            @if (receipt(); as receipt) {
+              @if (receipt.clientId === row.message.clientId) {
+                <p class="mt-0.5 px-1 text-right text-[11px] text-fg-muted">
+                  @if (receipt.read) {
+                    <span class="font-semibold">Read</span> {{ receipt.time }}
+                  } @else {
+                    Delivered
+                  }
+                </p>
+              }
+            }
             @if (row.message.status === 'failed') {
               <button
                 type="button"
@@ -171,8 +183,9 @@ import { type MessageRow, bubbleShape, layoutMessages } from './message-layout';
             <button
               type="submit"
               aria-label="Send message"
-              class="grid size-8 flex-none place-items-center rounded-full bg-primary text-on-primary transition-opacity disabled:opacity-40"
-              [disabled]="!canSend()"
+              class="grid size-8 flex-none place-items-center rounded-full bg-primary text-on-primary transition-opacity"
+              [class.opacity-40]="!canSend()"
+              [attr.aria-disabled]="!canSend()"
             >
               <svg
                 aria-hidden="true"
@@ -222,6 +235,21 @@ export class ConversationPage {
   protected readonly peerStatus = computed(() =>
     this.presence.online().has(this.userId()) ? 'online' : 'offline',
   );
+  /**
+   * Receipt under the user's last message while it is the latest of the conversation, the way
+   * iMessage shows it: "Delivered", then "Read" with the time once the other person has seen it.
+   */
+  protected readonly receipt = computed(() => {
+    const last = this.store.messages().at(-1);
+    const me = this.auth.user()?.userId;
+    if (!last || last.senderId !== me || last.status !== 'sent') {
+      return null;
+    }
+    const readAt = this.store.peerReadAt();
+    return readAt && readAt >= last.sentAt
+      ? { clientId: last.clientId, read: true, time: conversationTimeLabel(new Date(readAt)) }
+      : { clientId: last.clientId, read: false, time: '' };
+  });
   protected readonly peerTyping = computed(() => this.typing.typing().has(this.userId()));
   protected readonly rows = computed(() =>
     layoutMessages(this.store.messages(), this.auth.user()?.userId),
@@ -257,7 +285,12 @@ export class ConversationPage {
     }
     this.draft.set('');
     this.typing.sent(this.userId());
-    this.composer()?.nativeElement.focus();
+    const composer = this.composer()?.nativeElement;
+    if (composer) {
+      // Sent before Angular rendered the typed text, the [value] binding would see no change.
+      composer.value = '';
+      composer.focus();
+    }
     void this.store.send(text);
   }
 

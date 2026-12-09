@@ -43,7 +43,7 @@ locals {
       http_route         = "GET /dm/{userId}/messages"
       ws_route           = null
       public             = false
-      table_actions      = ["dynamodb:Query"]
+      table_actions      = ["dynamodb:Query", "dynamodb:GetItem"]
       manage_connections = false
       verifies_tokens    = false
     }
@@ -67,8 +67,8 @@ locals {
       http_route         = "POST /dm/{userId}/read"
       ws_route           = null
       public             = false
-      table_actions      = ["dynamodb:UpdateItem"]
-      manage_connections = false
+      table_actions      = ["dynamodb:UpdateItem", "dynamodb:Query", "dynamodb:DeleteItem"]
+      manage_connections = true
       verifies_tokens    = false
     }
     ws-authorize = {

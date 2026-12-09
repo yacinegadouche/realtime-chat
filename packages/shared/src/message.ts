@@ -29,8 +29,14 @@ export const messageSchema = z.object({
   clientId: z.string(),
 });
 
-/** Response of GET /dm/{userId}/messages: the latest messages, oldest first. */
-export const messageHistorySchema = z.object({ messages: z.array(messageSchema) });
+/**
+ * Response of GET /dm/{userId}/messages: the latest messages, oldest first, and when the other
+ * person last read the conversation (null if never), for read receipts.
+ */
+export const messageHistorySchema = z.object({
+  messages: z.array(messageSchema),
+  peerLastReadAt: z.nullable(z.iso.datetime()),
+});
 
 export type SendMessageInput = z.infer<typeof sendMessageSchema>;
 export type Message = z.infer<typeof messageSchema>;

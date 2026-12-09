@@ -23,6 +23,17 @@ describe('serverEventSchema', () => {
     expect(serverEventSchema.parse(event)).toEqual(event);
   });
 
+  it('accepts a read event', () => {
+    const event = {
+      type: 'read',
+      conversationId: 'DM#alex#sarah',
+      userId: 'alex',
+      readAt: '2026-12-09T09:46:00.000Z',
+    };
+
+    expect(serverEventSchema.parse(event)).toEqual(event);
+  });
+
   it.each([
     { type: 'unknown', userId: 'user-1', online: true },
     { type: 'presence', userId: 'user-1' },

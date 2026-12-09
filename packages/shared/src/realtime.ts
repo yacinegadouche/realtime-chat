@@ -21,11 +21,20 @@ export const typingEventSchema = z.object({
   userId: z.string(),
 });
 
+/** Someone read a conversation up to `readAt`: a read receipt for the other person. */
+export const readEventSchema = z.object({
+  type: z.literal('read'),
+  conversationId: z.string(),
+  userId: z.string(),
+  readAt: z.iso.datetime(),
+});
+
 /** Every event the server pushes over the WebSocket. Grows with each realtime feature. */
 export const serverEventSchema = z.discriminatedUnion('type', [
   presenceEventSchema,
   messageEventSchema,
   typingEventSchema,
+  readEventSchema,
 ]);
 
 /** Sent by the browser over the WebSocket while its user types a message to `to`. */
@@ -37,6 +46,7 @@ export const typingActionSchema = z.object({
 export type PresenceEvent = z.infer<typeof presenceEventSchema>;
 export type MessageEvent = z.infer<typeof messageEventSchema>;
 export type TypingEvent = z.infer<typeof typingEventSchema>;
+export type ReadEvent = z.infer<typeof readEventSchema>;
 export type TypingAction = z.infer<typeof typingActionSchema>;
 export type ServerEvent = z.infer<typeof serverEventSchema>;
 

@@ -9,6 +9,7 @@ import type { MessageRepository, Participant } from '../message-repository';
 export class InMemoryMessageRepository implements MessageRepository, ConversationRepository {
   readonly messages: Message[] = [];
   private readonly summaries = new Map<string, ConversationSummary>();
+  private readonly readTimes = new Map<string, string>();
 
   save(message: Message, { sender, recipient }: { sender: Participant; recipient: Participant }) {
     this.messages.push(message);
@@ -48,12 +49,18 @@ export class InMemoryMessageRepository implements MessageRepository, Conversatio
     );
   }
 
-  markRead(userId: string, conversationId: string): Promise<void> {
+  markRead(userId: string, conversationId: string, readAt: string): Promise<boolean> {
     const key = `${userId}|${conversationId}`;
     const summary = this.summaries.get(key);
-    if (summary) {
-      this.summaries.set(key, { ...summary, unreadCount: 0 });
+    if (!summary) {
+      return Promise.resolve(false);
     }
-    return Promise.resolve();
+    this.summaries.set(key, { ...summary, unreadCount: 0 });
+    this.readTimes.set(key, readAt);
+    return Promise.resolve(true);
+  }
+
+  lastReadAt(userId: string, conversationId: string): Promise<string | null> {
+    return Promise.resolve(this.readTimes.get(`${userId}|${conversationId}`) ?? null);
   }
 }

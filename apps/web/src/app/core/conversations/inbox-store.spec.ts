@@ -117,6 +117,17 @@ describe('InboxStore', () => {
     expect(markedRead).toEqual(['alex', 'alex']);
   });
 
+  it('clears the badge when the conversation is read on another device', () => {
+    events.next({
+      type: 'read',
+      conversationId: 'DM#me#maya',
+      userId: 'me',
+      readAt: '2026-12-06T15:00:00.000Z',
+    });
+
+    expect(peers()).toContainEqual(['maya', 0]);
+  });
+
   it('reloads the list when a message starts a new conversation', async () => {
     list = [summary('karim', 1, '2026-12-06T15:00:00.000Z'), ...list];
 
