@@ -14,6 +14,10 @@ export class InMemoryUserRepository implements UserRepository {
     return Promise.resolve({ profile, created: true });
   }
 
+  get(userId: string): Promise<UserProfile | null> {
+    return Promise.resolve(this.profiles.get(userId) ?? null);
+  }
+
   list(): Promise<UserProfile[]> {
     return Promise.resolve(
       [...this.profiles.values()].sort((a, b) => a.username.localeCompare(b.username)),

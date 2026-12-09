@@ -26,18 +26,20 @@ export class PresenceStore {
     realtime.opened.pipe(takeUntilDestroyed()).subscribe(() => {
       void this.refresh();
     });
-    // Presence is the only event type so far: filter by `type` once there are others.
-    realtime.events.pipe(takeUntilDestroyed()).subscribe(({ userId, online }) => {
-      this.onlineUserIds.update((current) => {
-        const next = new Set(current);
-        if (online) {
-          next.add(userId);
-        } else {
-          next.delete(userId);
-        }
-        return next;
+    realtime
+      .on('presence')
+      .pipe(takeUntilDestroyed())
+      .subscribe(({ userId, online }) => {
+        this.onlineUserIds.update((current) => {
+          const next = new Set(current);
+          if (online) {
+            next.add(userId);
+          } else {
+            next.delete(userId);
+          }
+          return next;
+        });
       });
-    });
     effect(() => {
       if (!auth.isSignedIn()) {
         this.onlineUserIds.set(new Set());

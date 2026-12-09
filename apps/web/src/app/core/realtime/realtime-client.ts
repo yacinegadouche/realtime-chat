@@ -8,7 +8,7 @@ import {
   untracked,
 } from '@angular/core';
 import { type ServerEvent, serverEventSchema } from '@realtime-chat/shared';
-import { Subject } from 'rxjs';
+import { type Observable, Subject, filter } from 'rxjs';
 import { AuthGateway } from '../auth/auth-gateway';
 import { AuthStore } from '../auth/auth-store';
 import { RUNTIME_CONFIG } from '../config/runtime-config';
@@ -50,6 +50,13 @@ export class RealtimeClient {
   readonly events = this.eventStream.asObservable();
   /** Emits each time the connection opens, so listeners can catch up on missed events. */
   readonly opened = this.openStream.asObservable();
+
+  /** Events of one type, typed accordingly: `on('message')` emits message events only. */
+  on<T extends ServerEvent['type']>(type: T): Observable<Extract<ServerEvent, { type: T }>> {
+    return this.events.pipe(
+      filter((event): event is Extract<ServerEvent, { type: T }> => event.type === type),
+    );
+  }
 
   constructor() {
     effect(() => {

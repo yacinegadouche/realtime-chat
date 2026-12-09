@@ -46,6 +46,13 @@ export class DynamoDbUserRepository implements UserRepository {
     }
   }
 
+  async get(userId: string): Promise<UserProfile | null> {
+    const { Item } = await this.client.send(
+      new GetCommand({ TableName: this.tableName, Key: { PK: `USER#${userId}`, SK: 'PROFILE' } }),
+    );
+    return Item ? userProfileSchema.parse(Item) : null;
+  }
+
   async list(): Promise<UserProfile[]> {
     const { Items = [] } = await this.client.send(
       new QueryCommand({

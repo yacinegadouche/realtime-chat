@@ -46,6 +46,21 @@ describe('DynamoDbConnectionRepository', () => {
     });
   });
 
+  it('lists the open connections of one user', async () => {
+    dynamo.on(QueryCommand).resolves({
+      Items: [{ PK: 'USER#sarah', SK: 'CONN#abc', connectionId: 'abc', userId: 'sarah' }],
+    });
+
+    await expect(repository.listForUser('sarah')).resolves.toEqual([
+      { connectionId: 'abc', userId: 'sarah' },
+    ]);
+    expect(dynamo.commandCalls(QueryCommand)[0]?.args[0].input.ExpressionAttributeValues).toEqual({
+      ':pk': 'USER#sarah',
+      ':prefix': 'CONN#',
+      ':now': NOW_SECONDS,
+    });
+  });
+
   it('lists every open connection from the index', async () => {
     dynamo.on(QueryCommand).resolves({
       Items: [{ PK: 'USER#sarah', connectionId: 'abc', userId: 'sarah', expiresAt: 1 }],
