@@ -104,6 +104,16 @@ export class RealtimeClient {
     void this.connect();
   }
 
+  /**
+   * Sends an action to the server, such as `{ action: 'typing', to }`. Only for signals that can
+   * be lost, like typing: nothing is sent while disconnected.
+   */
+  send(action: { action: string } & Record<string, unknown>): void {
+    if (this.socket?.readyState === WebSocket.OPEN) {
+      this.socket.send(JSON.stringify(action));
+    }
+  }
+
   /** Reconnects now instead of waiting for the backoff, or resyncs if still connected. */
   private resume(): void {
     if (!this.wanted) {

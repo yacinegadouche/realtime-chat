@@ -151,6 +151,17 @@ describe('RealtimeClient', () => {
     expect(FakeWebSocket.instances).toHaveLength(1);
   });
 
+  it('sends actions only while connected', async () => {
+    gateway.user = { userId: 'user-1', username: 'sarah' };
+    const client = await start();
+
+    client.send({ action: 'typing', to: 'alex' });
+    FakeWebSocket.latest().open();
+    client.send({ action: 'typing', to: 'alex' });
+
+    expect(FakeWebSocket.latest().sent).toEqual([JSON.stringify({ action: 'typing', to: 'alex' })]);
+  });
+
   it('closes the connection on sign-out', async () => {
     gateway.user = { userId: 'user-1', username: 'sarah' };
     const client = await start();

@@ -7,6 +7,7 @@ import { AuthStore } from '../../core/auth/auth-store';
 import { FakeAuthGateway } from '../../core/auth/testing/fake-auth-gateway';
 import { InboxStore } from '../../core/conversations/inbox-store';
 import { PresenceStore } from '../../core/realtime/presence-store';
+import { TypingStore } from '../../core/realtime/typing-store';
 import { routedElement } from '../../testing/dom';
 import { ShellPage } from './shell-page';
 
@@ -25,6 +26,7 @@ describe('ShellPage', () => {
           useValue: { conversations: signal([]), status: signal('loaded'), load: () => undefined },
         },
         { provide: PresenceStore, useValue: { online: signal(new Set()) } },
+        { provide: TypingStore, useValue: { typing: signal(new Set()) } },
         provideRouter([
           {
             path: '',

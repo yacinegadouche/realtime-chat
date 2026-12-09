@@ -95,6 +95,14 @@ locals {
       manage_connections = true
       verifies_tokens    = false
     }
+    ws-typing = {
+      http_route         = null
+      ws_route           = "typing"
+      public             = false
+      table_actions      = ["dynamodb:Query", "dynamodb:DeleteItem"]
+      manage_connections = true
+      verifies_tokens    = false
+    }
     ws-default = {
       http_route         = null
       ws_route           = "$default"
