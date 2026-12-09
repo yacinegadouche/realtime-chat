@@ -14,28 +14,29 @@ import {
 import { RouterLink } from '@angular/router';
 import { MESSAGE_MAX_LENGTH } from '@realtime-chat/shared';
 import { AuthStore } from '../../core/auth/auth-store';
+import { InboxStore } from '../../core/conversations/inbox-store';
 import { PresenceStore } from '../../core/realtime/presence-store';
 import { UsersApi } from '../../core/users/users-api';
 import { Avatar } from '../../shared/ui/avatar/avatar';
 import { Button } from '../../shared/ui/button/button';
-import { ThemeToggle } from '../../shared/ui/theme-toggle/theme-toggle';
 import { ConversationStore } from './conversation-store';
 import { type MessageRow, bubbleShape, layoutMessages } from './message-layout';
 
 /** A direct conversation with one person, styled after iMessage. */
 @Component({
   selector: 'app-conversation-page',
-  imports: [Avatar, Button, RouterLink, ThemeToggle],
+  imports: [Avatar, Button, RouterLink],
   providers: [ConversationStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'flex min-h-0 flex-1 flex-col' },
   template: `
-    <div class="mx-auto flex h-dvh w-full max-w-2xl flex-col">
+    <div class="flex min-h-0 flex-1 flex-col">
       <header
-        class="grid flex-none grid-cols-[96px_1fr_96px] items-center border-b border-line bg-surface px-2 py-2"
+        class="flex flex-none items-center gap-2 border-b border-line bg-surface px-2 py-2 lg:px-5 lg:py-3"
       >
         <a
           routerLink="/"
-          class="flex h-11 items-center gap-0.5 rounded-xl pr-2 text-accent hover:bg-field"
+          class="flex h-11 w-[108px] flex-none items-center gap-0.5 rounded-xl pr-2 text-accent hover:bg-field lg:hidden"
         >
           <svg
             aria-hidden="true"
@@ -50,20 +51,28 @@ import { type MessageRow, bubbleShape, layoutMessages } from './message-layout';
           >
             <path d="m15 18-6-6 6-6" />
           </svg>
-          <span class="text-[17px]">People</span>
+          <span class="text-[17px]">Messages</span>
         </a>
-        <div class="flex min-w-0 flex-col items-center gap-0.5">
+        <div class="flex min-w-0 flex-1 flex-col items-center gap-0.5 lg:flex-row lg:gap-3">
           @if (peer(); as peer) {
             <app-avatar [name]="peer.username" [status]="peerStatus()" size="sm" />
-            <h1 class="max-w-full truncate text-xs font-semibold">{{ peer.username }}</h1>
+            <div class="flex min-w-0 flex-col items-center lg:items-start">
+              <h1 class="max-w-full truncate text-xs font-semibold lg:text-base">
+                {{ peer.username }}
+              </h1>
+              <span
+                class="hidden text-xs lg:block"
+                [class]="peerStatus() === 'online' ? 'text-accent' : 'text-fg-muted'"
+              >
+                {{ peerStatus() === 'online' ? 'Online' : 'Offline' }}
+              </span>
+            </div>
           } @else if (!notFound()) {
             <span class="size-9 animate-pulse rounded-full bg-field"></span>
             <span class="h-3 w-16 animate-pulse rounded bg-field"></span>
           }
         </div>
-        <div class="flex justify-end">
-          <app-theme-toggle />
-        </div>
+        <span class="w-[108px] flex-none lg:hidden" aria-hidden="true"></span>
       </header>
 
       @if (notFound()) {
@@ -171,6 +180,7 @@ export class ConversationPage {
 
   protected readonly store = inject(ConversationStore);
   private readonly auth = inject(AuthStore);
+  private readonly inbox = inject(InboxStore);
   private readonly presence = inject(PresenceStore);
   private readonly directory = inject(UsersApi).directory();
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
@@ -196,10 +206,14 @@ export class ConversationPage {
   );
 
   constructor() {
-    effect(() => {
+    effect((onCleanup) => {
       const userId = this.userId();
       untracked(() => {
         this.store.open(userId);
+        this.inbox.open(userId);
+      });
+      onCleanup(() => {
+        this.inbox.close(userId);
       });
     });
     // Keep the latest message in view whenever the list changes.
@@ -231,6 +245,6 @@ export class ConversationPage {
   protected bubbleClasses(row: MessageRow): string {
     const colors = row.mine ? 'bg-primary text-on-primary' : 'bg-bubble-in text-fg';
     const pending = row.message.status === 'sending' ? 'opacity-60' : '';
-    return `max-w-[78%] px-[13px] py-2 text-base leading-snug break-words whitespace-pre-wrap ${colors} ${bubbleShape(row)} ${pending}`;
+    return `max-w-[78%] px-[13px] lg:max-w-[60%] py-2 text-base leading-snug break-words whitespace-pre-wrap ${colors} ${bubbleShape(row)} ${pending}`;
   }
 }

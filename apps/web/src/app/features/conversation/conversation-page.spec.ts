@@ -9,6 +9,7 @@ import { Subject, filter } from 'rxjs';
 import { AuthGateway } from '../../core/auth/auth-gateway';
 import { AuthStore } from '../../core/auth/auth-store';
 import { FakeAuthGateway } from '../../core/auth/testing/fake-auth-gateway';
+import { InboxStore } from '../../core/conversations/inbox-store';
 import { RUNTIME_CONFIG } from '../../core/config/runtime-config';
 import { TEST_RUNTIME_CONFIG } from '../../core/config/testing/test-runtime-config';
 import { PresenceStore } from '../../core/realtime/presence-store';
@@ -38,9 +39,11 @@ function message(text: string, senderId: string) {
 describe('ConversationPage', () => {
   let backend: HttpTestingController;
   let events: Subject<ServerEvent>;
+  let opened: string[];
 
   async function render(url = '/dm/alex') {
     events = new Subject();
+    opened = [];
     const gateway = new FakeAuthGateway();
     gateway.user = { userId: 'me', username: 'sarah' };
     TestBed.configureTestingModule({
@@ -48,6 +51,10 @@ describe('ConversationPage', () => {
         { provide: AuthGateway, useValue: gateway },
         { provide: RUNTIME_CONFIG, useValue: TEST_RUNTIME_CONFIG },
         { provide: PresenceStore, useValue: { online: signal(new Set(['alex'])) } },
+        {
+          provide: InboxStore,
+          useValue: { open: (peerId: string) => opened.push(peerId), close: () => undefined },
+        },
         {
           provide: RealtimeClient,
           useValue: {
@@ -90,6 +97,14 @@ describe('ConversationPage', () => {
     expect(textOf(root, 'header h1')).toBe('alex');
     expect(root.querySelector('[aria-label="alex, Online"]')).not.toBeNull();
     expect(bubbles(root)).toEqual(['Hey Sarah!', 'Hi Alex']);
+  });
+
+  it('marks the conversation as read in the conversation list', async () => {
+    const { harness } = await render();
+
+    await load(harness, []);
+
+    expect(opened).toEqual(['alex']);
   });
 
   it('invites to start an empty conversation', async () => {
