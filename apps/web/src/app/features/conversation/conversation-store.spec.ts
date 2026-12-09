@@ -1,0 +1,154 @@
+import { TestBed } from '@angular/core/testing';
+import type { Message, SendMessageInput, ServerEvent } from '@realtime-chat/shared';
+import { Subject, filter } from 'rxjs';
+import { AuthGateway } from '../../core/auth/auth-gateway';
+import { AuthStore } from '../../core/auth/auth-store';
+import { FakeAuthGateway } from '../../core/auth/testing/fake-auth-gateway';
+import { MessagesApi } from '../../core/messages/messages-api';
+import { RealtimeClient } from '../../core/realtime/realtime-client';
+import { ConversationStore } from './conversation-store';
+
+function message(clientId: string, senderId: string, sentAt: string): Message {
+  return {
+    messageId: `id-${clientId}`,
+    conversationId: 'DM#alex#me',
+    senderId,
+    text: clientId,
+    sentAt,
+    clientId,
+  };
+}
+
+class FakeMessagesApi {
+  history: Message[] = [];
+  failSend = false;
+  readonly sent: SendMessageInput[] = [];
+
+  loadHistory(): Promise<Message[]> {
+    return Promise.resolve(this.history);
+  }
+
+  send(_userId: string, input: SendMessageInput): Promise<Message> {
+    this.sent.push(input);
+    if (this.failSend) {
+      return Promise.reject(new Error('offline'));
+    }
+    return Promise.resolve({
+      ...message(input.clientId, 'me', '2026-12-06T12:05:00.000Z'),
+      text: input.text,
+    });
+  }
+}
+
+describe('ConversationStore', () => {
+  let api: FakeMessagesApi;
+  let events: Subject<ServerEvent>;
+  let opened: Subject<void>;
+  let store: ConversationStore;
+
+  beforeEach(async () => {
+    api = new FakeMessagesApi();
+    events = new Subject();
+    opened = new Subject();
+    const gateway = new FakeAuthGateway();
+    gateway.user = { userId: 'me', username: 'sarah' };
+    TestBed.configureTestingModule({
+      providers: [
+        ConversationStore,
+        { provide: AuthGateway, useValue: gateway },
+        {
+          provide: MessagesApi,
+          useValue: {
+            history: () => api.loadHistory(),
+            send: (userId: string, input: SendMessageInput) => api.send(userId, input),
+          },
+        },
+        {
+          provide: RealtimeClient,
+          useValue: {
+            opened,
+            on: (type: string) => events.pipe(filter((event) => event.type === type)),
+          },
+        },
+      ],
+    });
+    await TestBed.inject(AuthStore).whenRestored();
+    store = TestBed.inject(ConversationStore);
+  });
+
+  async function open(): Promise<void> {
+    store.open('alex');
+    await store.load();
+  }
+
+  it('loads the history', async () => {
+    api.history = [message('hello', 'alex', '2026-12-06T12:00:00.000Z')];
+
+    await open();
+
+    expect(store.status()).toBe('loaded');
+    expect(store.messages().map(({ text, status }) => [text, status])).toEqual([['hello', 'sent']]);
+  });
+
+  it('shows a sent message immediately, then confirms it', async () => {
+    await open();
+
+    const sending = store.send('Hi Alex');
+
+    expect(store.messages().map(({ text, status }) => [text, status])).toEqual([
+      ['Hi Alex', 'sending'],
+    ]);
+
+    await sending;
+
+    expect(store.messages()).toHaveLength(1);
+    expect(store.messages()[0]?.status).toBe('sent');
+    expect(api.sent[0]?.clientId).toBe(store.messages()[0]?.clientId);
+  });
+
+  it('marks a message as failed and sends it again on retry', async () => {
+    await open();
+    api.failSend = true;
+
+    await store.send('Are you there?');
+    const failed = store.messages().at(0);
+    if (!failed) {
+      throw new Error('The message should be listed');
+    }
+
+    expect(failed.status).toBe('failed');
+
+    api.failSend = false;
+    await store.retry(failed.clientId);
+
+    expect(store.messages()[0]?.status).toBe('sent');
+    expect(api.sent.map(({ clientId }) => clientId)).toEqual([failed.clientId, failed.clientId]);
+  });
+
+  it('adds messages received in this conversation only', async () => {
+    await open();
+
+    events.next({ type: 'message', message: message('live', 'alex', '2026-12-06T12:01:00.000Z') });
+    events.next({
+      type: 'message',
+      message: {
+        ...message('elsewhere', 'maya', '2026-12-06T12:02:00.000Z'),
+        conversationId: 'DM#maya#me',
+      },
+    });
+
+    expect(store.messages().map(({ text }) => text)).toEqual(['live']);
+  });
+
+  it('does not duplicate a message received both live and in the history', async () => {
+    await open();
+    const live = message('once', 'alex', '2026-12-06T12:01:00.000Z');
+    events.next({ type: 'message', message: live });
+
+    api.history = [live];
+    opened.next();
+    await store.load();
+
+    expect(store.messages().map(({ text }) => text)).toEqual(['once']);
+  });
+});
