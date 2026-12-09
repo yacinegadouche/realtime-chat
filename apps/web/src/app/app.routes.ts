@@ -4,11 +4,31 @@ import { authGuard, guestGuard } from './core/auth/auth-guards';
 export const routes: Routes = [
   {
     path: '',
-    pathMatch: 'full',
     canActivate: [authGuard],
-    title: 'People · realtime-chat',
-    loadComponent: () =>
-      import('./features/people/people-page').then((module) => module.PeoplePage),
+    loadComponent: () => import('./features/shell/shell-page').then((module) => module.ShellPage),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        title: 'Messages · realtime-chat',
+        loadComponent: () =>
+          import('./features/shell/no-conversation').then((module) => module.NoConversation),
+      },
+      {
+        path: 'people',
+        title: 'New message · realtime-chat',
+        loadComponent: () =>
+          import('./features/people/people-page').then((module) => module.PeoplePage),
+      },
+      {
+        path: 'dm/:userId',
+        title: 'Conversation · realtime-chat',
+        loadComponent: () =>
+          import('./features/conversation/conversation-page').then(
+            (module) => module.ConversationPage,
+          ),
+      },
+    ],
   },
   {
     path: '',
@@ -36,13 +56,6 @@ export const routes: Routes = [
           ),
       },
     ],
-  },
-  {
-    path: 'dm/:userId',
-    canActivate: [authGuard],
-    title: 'Conversation · realtime-chat',
-    loadComponent: () =>
-      import('./features/conversation/conversation-page').then((module) => module.ConversationPage),
   },
   { path: '**', redirectTo: '' },
 ];

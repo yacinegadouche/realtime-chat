@@ -11,6 +11,7 @@ import { authInterceptor } from './core/api/auth-interceptor';
 import { AuthGateway } from './core/auth/auth-gateway';
 import { AuthStore } from './core/auth/auth-store';
 import { CognitoAuthGateway } from './core/auth/cognito-auth-gateway';
+import { InboxStore } from './core/conversations/inbox-store';
 import { RUNTIME_CONFIG, type RuntimeConfig } from './core/config/runtime-config';
 import { PresenceStore } from './core/realtime/presence-store';
 import { ThemeStore } from './core/theme/theme-store';
@@ -29,6 +30,7 @@ export function createAppConfig(runtimeConfig: RuntimeConfig): ApplicationConfig
         inject(AuthStore);
         inject(ProfileRegistration);
         inject(PresenceStore);
+        inject(InboxStore);
       }),
     ],
   };

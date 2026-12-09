@@ -1,29 +1,43 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { AuthStore } from '../../core/auth/auth-store';
 import { PresenceStore } from '../../core/realtime/presence-store';
 import { UsersApi } from '../../core/users/users-api';
 import { Avatar } from '../../shared/ui/avatar/avatar';
 import { Button } from '../../shared/ui/button/button';
-import { ThemeToggle } from '../../shared/ui/theme-toggle/theme-toggle';
 
-/** Directory of everyone on realtime-chat: the starting point of a new conversation. */
+/** Directory of everyone on realtime-chat, to start a new conversation. */
 @Component({
   selector: 'app-people-page',
-  imports: [Avatar, Button, DatePipe, RouterLink, ThemeToggle],
+  imports: [Avatar, Button, DatePipe, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'flex min-h-0 flex-1 flex-col overflow-y-auto' },
   template: `
-    <div class="mx-auto flex min-h-dvh w-full max-w-2xl flex-col">
-      <header class="flex items-center justify-between gap-3 px-2 pt-2">
-        <app-theme-toggle />
-        <div class="flex min-w-0 items-center gap-2">
-          <app-avatar [name]="username()" size="sm" />
-          <button appButton variant="ghost" type="button" (click)="signOut()">Sign out</button>
-        </div>
+    <div class="mx-auto flex w-full max-w-2xl flex-col">
+      <header class="flex items-center px-2 pt-2 lg:hidden">
+        <a
+          routerLink="/"
+          class="flex h-11 items-center gap-0.5 rounded-xl pr-2 text-accent hover:bg-field"
+        >
+          <svg
+            aria-hidden="true"
+            width="26"
+            height="26"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+          <span class="text-[17px]">Messages</span>
+        </a>
       </header>
 
-      <h1 class="px-5 pt-1 pb-3 text-[34px] font-bold tracking-tight">People</h1>
+      <h1 class="px-5 pt-1 pb-3 text-[34px] font-bold tracking-tight lg:pt-6">New message</h1>
 
       <div class="px-4 pb-3">
         <label for="search" class="sr-only">Search people</label>
@@ -120,14 +134,11 @@ import { ThemeToggle } from '../../shared/ui/theme-toggle/theme-toggle';
 })
 export class PeoplePage {
   private readonly auth = inject(AuthStore);
-  private readonly router = inject(Router);
   private readonly presence = inject(PresenceStore);
 
   protected readonly directory = inject(UsersApi).directory();
   protected readonly query = signal('');
   protected readonly skeletonRows = [1, 2, 3, 4, 5];
-
-  protected readonly username = computed(() => this.auth.user()?.username ?? '');
 
   /** Everyone except the signed-in user, filtered by the search field, online people first. */
   protected readonly people = computed(() => {
@@ -139,9 +150,4 @@ export class PeoplePage {
       .map((person) => ({ ...person, online: online.has(person.userId) }))
       .sort((a, b) => Number(b.online) - Number(a.online));
   });
-
-  protected async signOut(): Promise<void> {
-    await this.auth.signOut();
-    await this.router.navigateByUrl('/sign-in');
-  }
 }
