@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthStore } from '../../core/auth/auth-store';
 import { PresenceStore } from '../../core/realtime/presence-store';
 import { UsersApi } from '../../core/users/users-api';
@@ -11,7 +11,7 @@ import { ThemeToggle } from '../../shared/ui/theme-toggle/theme-toggle';
 /** Directory of everyone on realtime-chat: the starting point of a new conversation. */
 @Component({
   selector: 'app-people-page',
-  imports: [Avatar, Button, DatePipe, ThemeToggle],
+  imports: [Avatar, Button, DatePipe, RouterLink, ThemeToggle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="mx-auto flex min-h-dvh w-full max-w-2xl flex-col">
@@ -90,21 +90,26 @@ import { ThemeToggle } from '../../shared/ui/theme-toggle/theme-toggle';
         } @else {
           <ul aria-label="People">
             @for (person of people(); track person.userId) {
-              <li class="flex items-center gap-3 pl-4">
-                <app-avatar
-                  [name]="person.username"
-                  [status]="person.online ? 'online' : 'offline'"
-                />
-                <span class="flex min-w-0 flex-1 flex-col gap-0.5 border-b border-line py-3 pr-4">
-                  <span class="truncate text-[17px] font-semibold">{{ person.username }}</span>
-                  @if (person.online) {
-                    <span class="text-[15px] font-medium text-accent">Online</span>
-                  } @else {
-                    <span class="text-[15px] text-fg-muted">
-                      Joined {{ person.createdAt | date: 'MMMM y' }}
-                    </span>
-                  }
-                </span>
+              <li>
+                <a
+                  class="flex items-center gap-3 pl-4 transition-colors hover:bg-surface focus-visible:bg-surface"
+                  [routerLink]="['/dm', person.userId]"
+                >
+                  <app-avatar
+                    [name]="person.username"
+                    [status]="person.online ? 'online' : 'offline'"
+                  />
+                  <span class="flex min-w-0 flex-1 flex-col gap-0.5 border-b border-line py-3 pr-4">
+                    <span class="truncate text-[17px] font-semibold">{{ person.username }}</span>
+                    @if (person.online) {
+                      <span class="text-[15px] font-medium text-accent">Online</span>
+                    } @else {
+                      <span class="text-[15px] text-fg-muted">
+                        Joined {{ person.createdAt | date: 'MMMM y' }}
+                      </span>
+                    }
+                  </span>
+                </a>
               </li>
             }
           </ul>

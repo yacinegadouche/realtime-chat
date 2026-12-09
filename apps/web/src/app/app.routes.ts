@@ -37,5 +37,12 @@ export const routes: Routes = [
       },
     ],
   },
+  {
+    path: 'dm/:userId',
+    canActivate: [authGuard],
+    title: 'Conversation · realtime-chat',
+    loadComponent: () =>
+      import('./features/conversation/conversation-page').then((module) => module.ConversationPage),
+  },
   { path: '**', redirectTo: '' },
 ];

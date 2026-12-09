@@ -1,0 +1,236 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  type ElementRef,
+  afterRenderEffect,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { MESSAGE_MAX_LENGTH } from '@realtime-chat/shared';
+import { AuthStore } from '../../core/auth/auth-store';
+import { PresenceStore } from '../../core/realtime/presence-store';
+import { UsersApi } from '../../core/users/users-api';
+import { Avatar } from '../../shared/ui/avatar/avatar';
+import { Button } from '../../shared/ui/button/button';
+import { ThemeToggle } from '../../shared/ui/theme-toggle/theme-toggle';
+import { ConversationStore } from './conversation-store';
+import { type MessageRow, bubbleShape, layoutMessages } from './message-layout';
+
+/** A direct conversation with one person, styled after iMessage. */
+@Component({
+  selector: 'app-conversation-page',
+  imports: [Avatar, Button, RouterLink, ThemeToggle],
+  providers: [ConversationStore],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="mx-auto flex h-dvh w-full max-w-2xl flex-col">
+      <header
+        class="grid flex-none grid-cols-[96px_1fr_96px] items-center border-b border-line bg-surface px-2 py-2"
+      >
+        <a
+          routerLink="/"
+          class="flex h-11 items-center gap-0.5 rounded-xl pr-2 text-accent hover:bg-field"
+        >
+          <svg
+            aria-hidden="true"
+            width="26"
+            height="26"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+          <span class="text-[17px]">People</span>
+        </a>
+        <div class="flex min-w-0 flex-col items-center gap-0.5">
+          @if (peer(); as peer) {
+            <app-avatar [name]="peer.username" [status]="peerStatus()" size="sm" />
+            <h1 class="max-w-full truncate text-xs font-semibold">{{ peer.username }}</h1>
+          } @else if (!notFound()) {
+            <span class="size-9 animate-pulse rounded-full bg-field"></span>
+            <span class="h-3 w-16 animate-pulse rounded bg-field"></span>
+          }
+        </div>
+        <div class="flex justify-end">
+          <app-theme-toggle />
+        </div>
+      </header>
+
+      @if (notFound()) {
+        <main class="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+          <h1 class="text-xl font-bold">Conversation not found</h1>
+          <p class="text-fg-muted">This person is not on realtime-chat.</p>
+          <a appButton variant="secondary" routerLink="/">Back to people</a>
+        </main>
+      } @else {
+        <section
+          #scroller
+          role="log"
+          [attr.aria-label]="'Messages with ' + (peer()?.username ?? '')"
+          class="flex flex-1 flex-col gap-[3px] overflow-y-auto px-3.5 py-2"
+        >
+          <div class="mt-auto"></div>
+          @switch (store.status()) {
+            @case ('loading') {
+              <p class="py-8 text-center text-sm text-fg-muted" role="status">Loading messages…</p>
+            }
+            @case ('error') {
+              <div class="flex flex-col items-center gap-3 py-8 text-center" role="alert">
+                <p class="font-semibold">We couldn't load this conversation.</p>
+                <button appButton variant="secondary" type="button" (click)="store.load()">
+                  Try again
+                </button>
+              </div>
+            }
+            @case ('loaded') {
+              @if (rows().length === 0) {
+                <p class="py-8 text-center text-fg-muted">Say hi to {{ peer()?.username }} 👋</p>
+              }
+            }
+          }
+          @for (row of rows(); track row.message.clientId) {
+            @if (row.timestamp) {
+              <p class="mt-3 mb-1 text-center text-xs font-semibold text-fg-muted">
+                {{ row.timestamp }}
+              </p>
+            }
+            <div class="flex" [class]="rowClasses(row, $first)">
+              <p [class]="bubbleClasses(row)">{{ row.message.text }}</p>
+            </div>
+            @if (row.message.status === 'failed') {
+              <button
+                type="button"
+                class="self-end px-1 text-xs font-medium text-danger hover:underline"
+                (click)="store.retry(row.message.clientId)"
+              >
+                Not delivered. Tap to try again.
+              </button>
+            }
+          }
+        </section>
+
+        <form
+          class="flex flex-none items-center gap-2 border-t border-line bg-surface px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+          (submit)="send($event)"
+        >
+          <label for="composer" class="sr-only">Message {{ peer()?.username }}</label>
+          <span
+            class="flex h-10 min-w-0 flex-1 items-center rounded-full border border-field-line bg-canvas pr-1 pl-4 focus-within:border-accent"
+          >
+            <input
+              #composer
+              id="composer"
+              type="text"
+              placeholder="Message"
+              autocomplete="off"
+              enterkeyhint="send"
+              class="min-w-0 flex-1 bg-transparent text-[17px] text-fg outline-none placeholder:text-fg-muted"
+              [maxLength]="maxLength"
+              [value]="draft()"
+              (input)="draft.set(composer.value)"
+            />
+            <button
+              type="submit"
+              aria-label="Send message"
+              class="grid size-8 flex-none place-items-center rounded-full bg-primary text-on-primary transition-opacity disabled:opacity-40"
+              [disabled]="!canSend()"
+            >
+              <svg
+                aria-hidden="true"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M12 19V5M5 12l7-7 7 7" />
+              </svg>
+            </button>
+          </span>
+        </form>
+      }
+    </div>
+  `,
+})
+export class ConversationPage {
+  /** Read from the :userId route parameter. */
+  readonly userId = input.required<string>();
+
+  protected readonly store = inject(ConversationStore);
+  private readonly auth = inject(AuthStore);
+  private readonly presence = inject(PresenceStore);
+  private readonly directory = inject(UsersApi).directory();
+  private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
+  private readonly composer = viewChild<ElementRef<HTMLInputElement>>('composer');
+
+  protected readonly maxLength = MESSAGE_MAX_LENGTH;
+  protected readonly draft = signal('');
+  protected readonly canSend = computed(() => this.draft().trim().length > 0);
+
+  protected readonly peer = computed(() =>
+    this.directory.value()?.find((user) => user.userId === this.userId()),
+  );
+  protected readonly notFound = computed(
+    () =>
+      this.userId() === this.auth.user()?.userId ||
+      (this.directory.hasValue() && this.peer() === undefined),
+  );
+  protected readonly peerStatus = computed(() =>
+    this.presence.online().has(this.userId()) ? 'online' : 'offline',
+  );
+  protected readonly rows = computed(() =>
+    layoutMessages(this.store.messages(), this.auth.user()?.userId),
+  );
+
+  constructor() {
+    effect(() => {
+      const userId = this.userId();
+      untracked(() => {
+        this.store.open(userId);
+      });
+    });
+    // Keep the latest message in view whenever the list changes.
+    afterRenderEffect(() => {
+      this.rows();
+      const element = this.scroller()?.nativeElement;
+      if (element) {
+        element.scrollTop = element.scrollHeight;
+      }
+    });
+  }
+
+  protected send(event: SubmitEvent): void {
+    event.preventDefault();
+    const text = this.draft().trim();
+    if (!text) {
+      return;
+    }
+    this.draft.set('');
+    this.composer()?.nativeElement.focus();
+    void this.store.send(text);
+  }
+
+  protected rowClasses(row: MessageRow, isFirstRow: boolean): string {
+    const alignment = row.mine ? 'justify-end' : 'justify-start';
+    return row.first && !isFirstRow && !row.timestamp ? `${alignment} mt-2.5` : alignment;
+  }
+
+  protected bubbleClasses(row: MessageRow): string {
+    const colors = row.mine ? 'bg-primary text-on-primary' : 'bg-bubble-in text-fg';
+    const pending = row.message.status === 'sending' ? 'opacity-60' : '';
+    return `max-w-[78%] px-[13px] py-2 text-base leading-snug break-words whitespace-pre-wrap ${colors} ${bubbleShape(row)} ${pending}`;
+  }
+}
