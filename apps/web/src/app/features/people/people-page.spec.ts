@@ -84,6 +84,14 @@ describe('PeoplePage', () => {
     online.set(new Set());
   });
 
+  it('opens a conversation with each person', async () => {
+    const { harness, root } = await render();
+
+    await respond(harness, [profile('1', 'alex')]);
+
+    expect(root.querySelector('ul[aria-label="People"] a')?.getAttribute('href')).toBe('/dm/1');
+  });
+
   it('filters people by name', async () => {
     const { harness, root } = await render();
     await respond(harness, [profile('1', 'alex'), profile('2', 'maya')]);
