@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { DOCUMENT, DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   type ConversationSummary,
@@ -12,12 +12,13 @@ import { ConversationsApi } from './conversations-api';
 /**
  * The signed-in user's conversation list. Loaded when the realtime connection opens, then
  * kept up to date by message events: the conversation moves to the top, and its unread count
- * grows unless it is the one open on screen.
+ * grows unless it is open in a tab the user is looking at.
  */
 @Injectable({ providedIn: 'root' })
 export class InboxStore {
   private readonly api = inject(ConversationsApi);
   private readonly auth = inject(AuthStore);
+  private readonly document = inject(DOCUMENT);
 
   private readonly items = signal<ConversationSummary[]>([]);
   private readonly loadState = signal<'idle' | 'loading' | 'loaded' | 'error'>('idle');
@@ -53,6 +54,17 @@ export class InboxStore {
           );
         }
       });
+    // Back on a tab where a conversation is open: what arrived meanwhile is now seen.
+    const onVisibilityChange = () => {
+      const peerId = this.openPeerId();
+      if (peerId && this.isVisible()) {
+        this.markRead(peerId);
+      }
+    };
+    this.document.addEventListener('visibilitychange', onVisibilityChange);
+    inject(DestroyRef).onDestroy(() => {
+      this.document.removeEventListener('visibilitychange', onVisibilityChange);
+    });
     effect(() => {
       if (!this.auth.isSignedIn()) {
         this.items.set([]);
@@ -75,10 +87,12 @@ export class InboxStore {
     }
   }
 
-  /** The conversation with this person is on screen: everything in it counts as read. */
+  /** The conversation with this person is open: everything in it counts as read once seen. */
   open(peerId: string): void {
     this.openPeerId.set(peerId);
-    this.markRead(peerId);
+    if (this.isVisible()) {
+      this.markRead(peerId);
+    }
   }
 
   close(peerId: string): void {
@@ -100,7 +114,8 @@ export class InboxStore {
       return;
     }
     const fromPeer = message.senderId !== me;
-    const isOpen = this.openPeerId() === peerId;
+    // Open in a background tab is not seen: it stays unread, without a read receipt.
+    const isOpen = this.openPeerId() === peerId && this.isVisible();
     const updated: ConversationSummary = {
       ...existing,
       lastMessage: { text: message.text, senderId: message.senderId, sentAt: message.sentAt },
@@ -111,6 +126,10 @@ export class InboxStore {
       // Seen as it arrives: the server counted it as unread, so reset its count too.
       this.markRead(peerId);
     }
+  }
+
+  private isVisible(): boolean {
+    return this.document.visibilityState === 'visible';
   }
 
   private markRead(peerId: string): void {
