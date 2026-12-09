@@ -6,6 +6,7 @@ export class FakeWebSocket {
   onmessage: ((message: MessageEvent<string>) => void) | null = null;
   onclose: (() => void) | null = null;
   readonly sent: string[] = [];
+  readyState: number = WebSocket.CONNECTING;
   closed = false;
 
   constructor(readonly url: string) {
@@ -26,10 +27,12 @@ export class FakeWebSocket {
 
   close(): void {
     this.closed = true;
+    this.readyState = WebSocket.CLOSED;
   }
 
   /** Simulates the server accepting the connection. */
   open(): void {
+    this.readyState = WebSocket.OPEN;
     this.onopen?.();
   }
 
@@ -40,6 +43,7 @@ export class FakeWebSocket {
 
   /** Simulates the connection dropping. */
   drop(): void {
+    this.readyState = WebSocket.CLOSED;
     this.onclose?.();
   }
 }
