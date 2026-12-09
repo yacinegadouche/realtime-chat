@@ -114,6 +114,43 @@ describe('RealtimeClient', () => {
     expect(FakeWebSocket.instances).toHaveLength(2);
   });
 
+  it('reconnects at once when the tab comes back to the foreground', async () => {
+    gateway.user = { userId: 'user-1', username: 'sarah' };
+    await start();
+    FakeWebSocket.latest().open();
+    FakeWebSocket.latest().drop();
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(FakeWebSocket.instances).toHaveLength(2);
+  });
+
+  it('reconnects at once when the network comes back', async () => {
+    gateway.user = { userId: 'user-1', username: 'sarah' };
+    await start();
+    FakeWebSocket.latest().open();
+    FakeWebSocket.latest().drop();
+
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(FakeWebSocket.instances).toHaveLength(2);
+  });
+
+  it('asks listeners to catch up when the tab comes back while connected', async () => {
+    gateway.user = { userId: 'user-1', username: 'sarah' };
+    const client = await start();
+    let catchUps = 0;
+    client.opened.subscribe(() => (catchUps += 1));
+    FakeWebSocket.latest().open();
+
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    expect(catchUps).toBe(2);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+  });
+
   it('closes the connection on sign-out', async () => {
     gateway.user = { userId: 'user-1', username: 'sarah' };
     const client = await start();

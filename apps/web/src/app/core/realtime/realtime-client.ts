@@ -1,4 +1,5 @@
 import {
+  DOCUMENT,
   DestroyRef,
   Injectable,
   InjectionToken,
@@ -48,7 +49,10 @@ export class RealtimeClient {
 
   readonly status = this.currentStatus.asReadonly();
   readonly events = this.eventStream.asObservable();
-  /** Emits each time the connection opens, so listeners can catch up on missed events. */
+  /**
+   * Emits each time the connection opens, and when the tab comes back to the foreground with
+   * the connection still open, so listeners can catch up on events they may have missed.
+   */
   readonly opened = this.openStream.asObservable();
 
   /** Events of one type, typed accordingly: `on('message')` emits message events only. */
@@ -69,7 +73,25 @@ export class RealtimeClient {
         }
       });
     });
+
+    // Browsers throttle background tabs, and their connection can drop unnoticed: check it as
+    // soon as the tab is visible again or the network comes back.
+    const document = inject(DOCUMENT);
+    const window = document.defaultView;
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        this.resume();
+      }
+    };
+    const onOnline = () => {
+      this.resume();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window?.addEventListener('online', onOnline);
+
     inject(DestroyRef).onDestroy(() => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window?.removeEventListener('online', onOnline);
       this.stop();
     });
   }
@@ -80,6 +102,20 @@ export class RealtimeClient {
     }
     this.wanted = true;
     void this.connect();
+  }
+
+  /** Reconnects now instead of waiting for the backoff, or resyncs if still connected. */
+  private resume(): void {
+    if (!this.wanted) {
+      return;
+    }
+    if (this.socket?.readyState === WebSocket.OPEN) {
+      this.openStream.next();
+    } else if (!this.socket) {
+      clearTimeout(this.reconnectTimer);
+      this.attempt = 0;
+      void this.connect();
+    }
   }
 
   private stop(): void {
