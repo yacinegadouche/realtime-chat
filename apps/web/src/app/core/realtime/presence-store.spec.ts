@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import type { ServerEvent } from '@realtime-chat/shared';
-import { Subject } from 'rxjs';
+import { Subject, filter } from 'rxjs';
 import { AuthGateway } from '../auth/auth-gateway';
 import { FakeAuthGateway } from '../auth/testing/fake-auth-gateway';
 import { RUNTIME_CONFIG } from '../config/runtime-config';
@@ -25,7 +25,13 @@ describe('PresenceStore', () => {
       providers: [
         { provide: AuthGateway, useValue: gateway },
         { provide: RUNTIME_CONFIG, useValue: TEST_RUNTIME_CONFIG },
-        { provide: RealtimeClient, useValue: { opened, events } },
+        {
+          provide: RealtimeClient,
+          useValue: {
+            opened,
+            on: (type: string) => events.pipe(filter((event) => event.type === type)),
+          },
+        },
         provideHttpClient(),
         provideHttpClientTesting(),
       ],

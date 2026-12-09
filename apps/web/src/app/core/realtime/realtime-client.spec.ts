@@ -67,6 +67,29 @@ describe('RealtimeClient', () => {
     expect(events).toEqual([{ type: 'presence', userId: 'alex', online: true }]);
   });
 
+  it('filters events by type', async () => {
+    gateway.user = { userId: 'user-1', username: 'sarah' };
+    const client = await start();
+    const presence: string[] = [];
+    client.on('presence').subscribe((event) => presence.push(event.userId));
+    FakeWebSocket.latest().open();
+
+    FakeWebSocket.latest().receive({
+      type: 'message',
+      message: {
+        messageId: 'm1',
+        conversationId: 'DM#alex#sarah',
+        senderId: 'alex',
+        text: 'Hi!',
+        sentAt: '2026-12-06T12:00:00.000Z',
+        clientId: 'c1',
+      },
+    });
+    FakeWebSocket.latest().receive({ type: 'presence', userId: 'alex', online: true });
+
+    expect(presence).toEqual(['alex']);
+  });
+
   it('pings the server to keep the connection alive', async () => {
     gateway.user = { userId: 'user-1', username: 'sarah' };
     await start();
