@@ -13,7 +13,7 @@ function message(messageId: string, conversationId: string, sentAt: string) {
 }
 
 describe('listDirectMessages', () => {
-  it('returns only the conversation between the caller and the other user', async () => {
+  it('returns the conversation with the other user and when they last read it', async () => {
     const messages = new InMemoryMessageRepository();
     await messages.save(
       message('second', 'DM#alex#sarah', '2026-12-06T12:01:00.000Z'),
@@ -28,7 +28,9 @@ describe('listDirectMessages', () => {
       participants,
     );
 
-    const response = await listDirectMessages({ messages })(
+    await messages.markRead('alex', 'DM#alex#sarah', '2026-12-06T12:05:00.000Z');
+
+    const response = await listDirectMessages({ messages, conversations: messages })(
       authenticatedEvent(
         { sub: 'sarah', username: 'sarah' },
         { pathParameters: { userId: 'alex' } },
@@ -38,5 +40,6 @@ describe('listDirectMessages', () => {
 
     expect(response.statusCode).toBe(200);
     expect(body.messages.map(({ messageId }) => messageId)).toEqual(['first', 'second']);
+    expect(body.peerLastReadAt).toBe('2026-12-06T12:05:00.000Z');
   });
 });

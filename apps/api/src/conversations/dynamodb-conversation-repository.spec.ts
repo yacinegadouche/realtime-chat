@@ -1,5 +1,10 @@
 import { ConditionalCheckFailedException, DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import {
+  DynamoDBDocumentClient,
+  GetCommand,
+  QueryCommand,
+  UpdateCommand,
+} from '@aws-sdk/lib-dynamodb';
 import { mockClient } from 'aws-sdk-client-mock';
 import { DynamoDbConversationRepository } from './dynamodb-conversation-repository';
 
@@ -37,15 +42,18 @@ describe('DynamoDbConversationRepository', () => {
     });
   });
 
-  it('resets the unread count of an existing conversation only', async () => {
+  it('resets the unread count and records the read time of an existing conversation', async () => {
     dynamo.on(UpdateCommand).resolves({});
 
-    await repository.markRead('sarah', 'DM#alex#sarah');
+    await expect(
+      repository.markRead('sarah', 'DM#alex#sarah', '2026-12-09T09:46:00.000Z'),
+    ).resolves.toBe(true);
 
     expect(dynamo.commandCalls(UpdateCommand)[0]?.args[0].input).toMatchObject({
       Key: { PK: 'USER#sarah', SK: 'CONV#DM#alex#sarah' },
-      UpdateExpression: 'SET unreadCount = :zero',
+      UpdateExpression: 'SET unreadCount = :zero, lastReadAt = :readAt',
       ConditionExpression: 'attribute_exists(PK)',
+      ExpressionAttributeValues: { ':zero': 0, ':readAt': '2026-12-09T09:46:00.000Z' },
     });
   });
 
@@ -54,6 +62,22 @@ describe('DynamoDbConversationRepository', () => {
       .on(UpdateCommand)
       .rejects(new ConditionalCheckFailedException({ message: 'missing', $metadata: {} }));
 
-    await expect(repository.markRead('sarah', 'DM#nobody#sarah')).resolves.toBeUndefined();
+    await expect(
+      repository.markRead('sarah', 'DM#nobody#sarah', '2026-12-09T09:46:00.000Z'),
+    ).resolves.toBe(false);
+  });
+
+  it('reads when a user last read a conversation', async () => {
+    dynamo.on(GetCommand).resolves({ Item: { lastReadAt: '2026-12-09T09:46:00.000Z' } });
+
+    await expect(repository.lastReadAt('alex', 'DM#alex#sarah')).resolves.toBe(
+      '2026-12-09T09:46:00.000Z',
+    );
+  });
+
+  it('returns null when the conversation was never read', async () => {
+    dynamo.on(GetCommand).resolves({});
+
+    await expect(repository.lastReadAt('alex', 'DM#alex#sarah')).resolves.toBeNull();
   });
 });
