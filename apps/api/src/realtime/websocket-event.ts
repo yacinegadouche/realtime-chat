@@ -5,6 +5,8 @@ export interface WebSocketEvent {
     /** Context returned by the authorizer on $connect, available on every route. */
     authorizer?: { userId?: unknown };
   };
+  /** The message the browser sent, on routes other than $connect and $disconnect. */
+  body?: string | null;
 }
 
 export interface WebSocketResponse {
