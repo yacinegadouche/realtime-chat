@@ -51,8 +51,24 @@ locals {
       http_route         = "POST /dm/{userId}/messages"
       ws_route           = null
       public             = false
-      table_actions      = ["dynamodb:PutItem", "dynamodb:GetItem", "dynamodb:Query", "dynamodb:DeleteItem"]
+      table_actions      = ["dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:GetItem", "dynamodb:Query", "dynamodb:DeleteItem"]
       manage_connections = true
+      verifies_tokens    = false
+    }
+    list-conversations = {
+      http_route         = "GET /conversations"
+      ws_route           = null
+      public             = false
+      table_actions      = ["dynamodb:Query"]
+      manage_connections = false
+      verifies_tokens    = false
+    }
+    mark-conversation-read = {
+      http_route         = "POST /dm/{userId}/read"
+      ws_route           = null
+      public             = false
+      table_actions      = ["dynamodb:UpdateItem"]
+      manage_connections = false
       verifies_tokens    = false
     }
     ws-authorize = {
