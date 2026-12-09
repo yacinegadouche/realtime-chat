@@ -73,6 +73,15 @@ describe('InboxStore', () => {
     await store.load();
   });
 
+  function setVisibility(state: DocumentVisibilityState): void {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: state });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }
+
+  afterEach(() => {
+    setVisibility('visible');
+  });
+
   function peers(): [string, number][] {
     return store.conversations().map(({ peerId, unreadCount }) => [peerId, unreadCount]);
   }
@@ -126,6 +135,38 @@ describe('InboxStore', () => {
     });
 
     expect(peers()).toContainEqual(['maya', 0]);
+  });
+
+  it('counts messages as unread while the open conversation is in a background tab', () => {
+    store.open('alex');
+    markedRead.length = 0;
+    setVisibility('hidden');
+
+    events.next({ type: 'message', message: message('alex', 'alex', 'Still there?') });
+
+    expect(peers()[0]).toEqual(['alex', 1]);
+    expect(markedRead).toEqual([]);
+  });
+
+  it('marks the open conversation as read when its tab comes back', () => {
+    store.open('alex');
+    setVisibility('hidden');
+    events.next({ type: 'message', message: message('alex', 'alex', 'Still there?') });
+    markedRead.length = 0;
+
+    setVisibility('visible');
+
+    expect(peers()[0]).toEqual(['alex', 0]);
+    expect(markedRead).toEqual(['alex']);
+  });
+
+  it('waits for the tab to be visible before marking an opened conversation as read', () => {
+    setVisibility('hidden');
+
+    store.open('maya');
+
+    expect(markedRead).toEqual([]);
+    expect(peers()).toContainEqual(['maya', 2]);
   });
 
   it('reloads the list when a message starts a new conversation', async () => {
