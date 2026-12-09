@@ -40,3 +40,9 @@ export type MessageHistory = z.infer<typeof messageHistorySchema>;
 export function directConversationId(userId: string, otherUserId: string): string {
   return ['DM', ...[userId, otherUserId].sort()].join('#');
 }
+
+/** The other participant of a direct conversation, seen from one of its two members. */
+export function directConversationPeer(conversationId: string, userId: string): string {
+  const [, first = '', second = ''] = conversationId.split('#');
+  return first === userId ? second : first;
+}
