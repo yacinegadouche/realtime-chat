@@ -21,6 +21,10 @@ export class InMemoryConnectionRepository implements ConnectionRepository {
     return Promise.resolve(this.connections.filter((other) => other.userId === userId).length);
   }
 
+  listForUser(userId: string): Promise<Connection[]> {
+    return Promise.resolve(this.connections.filter((other) => other.userId === userId));
+  }
+
   listAll(): Promise<Connection[]> {
     return Promise.resolve([...this.connections]);
   }

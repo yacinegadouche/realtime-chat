@@ -10,5 +10,7 @@ export interface ConnectionRepository {
   remove(connection: Connection): Promise<void>;
   /** How many connections the user has open, across tabs and devices. */
   countForUser(userId: string): Promise<number>;
+  /** The open connections of one user: one per tab or device. */
+  listForUser(userId: string): Promise<Connection[]>;
   listAll(): Promise<Connection[]>;
 }

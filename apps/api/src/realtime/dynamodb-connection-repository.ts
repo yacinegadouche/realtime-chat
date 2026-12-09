@@ -6,6 +6,10 @@ import {
 } from '@aws-sdk/lib-dynamodb';
 import type { Connection, ConnectionRepository } from './connection-repository';
 
+function toConnection(item: Record<string, unknown>): Connection {
+  return { connectionId: String(item.connectionId), userId: String(item.userId) };
+}
+
 /** API Gateway closes WebSocket connections after 2 hours: keep items a little longer. */
 const CONNECTION_TTL_SECONDS = 3 * 60 * 60;
 
@@ -66,6 +70,22 @@ export class DynamoDbConnectionRepository implements ConnectionRepository {
     return Count;
   }
 
+  async listForUser(userId: string): Promise<Connection[]> {
+    const { Items = [] } = await this.client.send(
+      new QueryCommand({
+        TableName: this.tableName,
+        KeyConditionExpression: 'PK = :pk AND begins_with(SK, :prefix)',
+        FilterExpression: 'expiresAt > :now',
+        ExpressionAttributeValues: {
+          ':pk': `USER#${userId}`,
+          ':prefix': 'CONN#',
+          ':now': this.epochSeconds(),
+        },
+      }),
+    );
+    return Items.map(toConnection);
+  }
+
   async listAll(): Promise<Connection[]> {
     const { Items = [] } = await this.client.send(
       new QueryCommand({
@@ -76,10 +96,7 @@ export class DynamoDbConnectionRepository implements ConnectionRepository {
         ExpressionAttributeValues: { ':pk': 'CONN', ':now': this.epochSeconds() },
       }),
     );
-    return Items.map((item) => ({
-      connectionId: String(item.connectionId),
-      userId: String(item.userId),
-    }));
+    return Items.map(toConnection);
   }
 
   private epochSeconds(): number {

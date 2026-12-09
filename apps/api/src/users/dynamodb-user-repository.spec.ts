@@ -46,6 +46,18 @@ describe('DynamoDbUserRepository', () => {
     });
   });
 
+  it('reads one profile', async () => {
+    dynamo.on(GetCommand).resolves({ Item: { PK: 'USER#user-1', SK: 'PROFILE', ...profile } });
+
+    await expect(repository.get('user-1')).resolves.toEqual(profile);
+  });
+
+  it('returns null for a user without a profile', async () => {
+    dynamo.on(GetCommand).resolves({});
+
+    await expect(repository.get('nobody')).resolves.toBeNull();
+  });
+
   it('lists profiles from the directory index without table keys', async () => {
     dynamo
       .on(QueryCommand)
