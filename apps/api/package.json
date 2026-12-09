@@ -7,12 +7,14 @@
     "typecheck": "tsc",
     "test": "vitest run",
     "test:watch": "vitest",
-    "build": "esbuild \"src/functions/*.ts\" --bundle --platform=node --target=node26 --format=esm --minify --sourcemap --entry-names=[name]/index --out-extension:.js=.mjs --external:@aws-sdk/* --outdir=dist"
+    "build": "esbuild \"src/functions/*.ts\" --bundle --platform=node --target=node26 --format=esm --minify --sourcemap --entry-names=[name]/index --out-extension:.js=.mjs --external:@aws-sdk/client-* --external:@aws-sdk/lib-* --outdir=dist"
   },
   "dependencies": {
     "@aws-sdk/client-apigatewaymanagementapi": "^3.1185.0",
     "@aws-sdk/client-dynamodb": "^3.1185.0",
+    "@aws-sdk/client-s3": "^3.1187.0",
     "@aws-sdk/lib-dynamodb": "^3.1185.0",
+    "@aws-sdk/s3-presigned-post": "^3.1187.0",
     "@realtime-chat/shared": "^0.0.0",
     "aws-jwt-verify": "^5.2.1"
   },

@@ -28,7 +28,10 @@ export function sendDirectMessage(dependencies: Dependencies) {
     if (recipientId === userId) {
       throw new HttpError(400, 'You cannot send a message to yourself.');
     }
-    const { text, clientId } = parseBody(event, sendMessageSchema);
+    const { text, clientId, image } = parseBody(event, sendMessageSchema);
+    if (image && !image.key.startsWith(`media/${userId}/`)) {
+      throw new HttpError(400, 'You can only send photos you uploaded.');
+    }
     const recipient = await users.get(recipientId);
     if (!recipient) {
       throw new HttpError(404, 'This user does not exist.');
@@ -41,6 +44,7 @@ export function sendDirectMessage(dependencies: Dependencies) {
       text,
       sentAt: now().toISOString(),
       clientId,
+      ...(image && { image }),
     };
     await messages.save(message, {
       sender: { userId, username },

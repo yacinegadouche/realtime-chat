@@ -13,7 +13,12 @@ export class InMemoryMessageRepository implements MessageRepository, Conversatio
 
   save(message: Message, { sender, recipient }: { sender: Participant; recipient: Participant }) {
     this.messages.push(message);
-    const lastMessage = { text: message.text, senderId: message.senderId, sentAt: message.sentAt };
+    const lastMessage = {
+      text: message.text,
+      senderId: message.senderId,
+      sentAt: message.sentAt,
+      ...(message.image && { hasImage: true }),
+    };
     for (const [owner, peer] of [
       [sender, recipient],
       [recipient, sender],
