@@ -6,6 +6,7 @@ import { AuthStore } from '../../core/auth/auth-store';
 import { FakeAuthGateway } from '../../core/auth/testing/fake-auth-gateway';
 import { MessagesApi } from '../../core/messages/messages-api';
 import { RealtimeClient } from '../../core/realtime/realtime-client';
+import { UploadsApi } from '../../core/uploads/uploads-api';
 import { ConversationStore } from './conversation-store';
 
 function message(clientId: string, senderId: string, sentAt: string): Message {
@@ -46,9 +47,13 @@ describe('ConversationStore', () => {
   let events: Subject<ServerEvent>;
   let opened: Subject<void>;
   let store: ConversationStore;
+  let uploaded: number;
+  let failUpload: boolean;
 
   beforeEach(async () => {
     api = new FakeMessagesApi();
+    uploaded = 0;
+    failUpload = false;
     events = new Subject();
     opened = new Subject();
     const gateway = new FakeAuthGateway();
@@ -62,6 +67,17 @@ describe('ConversationStore', () => {
           useValue: {
             history: () => api.loadHistory(),
             send: (userId: string, input: SendMessageInput) => api.send(userId, input),
+          },
+        },
+        {
+          provide: UploadsApi,
+          useValue: {
+            upload: () => {
+              uploaded += 1;
+              return failUpload
+                ? Promise.reject(new Error('offline'))
+                : Promise.resolve('media/me/0b9e7d4c-3f1a-4c55-9b7e-2d6f1a8c9e01.jpg');
+            },
           },
         },
         {
@@ -124,6 +140,71 @@ describe('ConversationStore', () => {
 
     expect(store.messages()[0]?.status).toBe('sent');
     expect(api.sent.map(({ clientId }) => clientId)).toEqual([failed.clientId, failed.clientId]);
+  });
+
+  it('shows a photo right away, uploads it, then sends it with its caption', async () => {
+    await open();
+    const photo = {
+      blob: new Blob(['photo']),
+      contentType: 'image/jpeg' as const,
+      width: 4,
+      height: 3,
+    };
+
+    const sending = store.sendPhoto(photo, 'The view');
+
+    expect(store.messages()[0]).toMatchObject({
+      text: 'The view',
+      status: 'sending',
+      image: { key: '', width: 4, height: 3 },
+    });
+    expect(store.messages()[0]?.localImageUrl).toMatch(/^blob:/);
+
+    await sending;
+
+    expect(api.sent[0]).toMatchObject({
+      text: 'The view',
+      image: { key: 'media/me/0b9e7d4c-3f1a-4c55-9b7e-2d6f1a8c9e01.jpg', width: 4, height: 3 },
+    });
+    expect(store.messages()[0]?.status).toBe('sent');
+  });
+
+  it('does not upload a photo twice when only sending the message failed', async () => {
+    await open();
+    api.failSend = true;
+    await store.sendPhoto(
+      { blob: new Blob(['photo']), contentType: 'image/jpeg', width: 4, height: 3 },
+      '',
+    );
+    const failed = store.messages().at(0);
+    if (!failed) {
+      throw new Error('The photo should be listed');
+    }
+
+    api.failSend = false;
+    await store.retry(failed.clientId);
+
+    expect(uploaded).toBe(1);
+    expect(store.messages()[0]?.status).toBe('sent');
+  });
+
+  it('uploads again on retry when the upload itself failed', async () => {
+    await open();
+    failUpload = true;
+    await store.sendPhoto(
+      { blob: new Blob(['photo']), contentType: 'image/jpeg', width: 4, height: 3 },
+      '',
+    );
+    const failed = store.messages().at(0);
+    if (!failed) {
+      throw new Error('The photo should be listed');
+    }
+
+    failUpload = false;
+    await store.retry(failed.clientId);
+
+    expect(uploaded).toBe(2);
+    expect(store.messages()[0]?.status).toBe('sent');
   });
 
   it('adds messages received in this conversation only', async () => {

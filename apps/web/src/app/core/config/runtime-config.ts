@@ -9,6 +9,7 @@ export const runtimeConfigSchema = z.object({
   userPoolClientId: nonEmpty,
   apiUrl: z.url(),
   websocketUrl: z.url(),
+  mediaUrl: z.url(),
 });
 
 /** Environment settings read at startup from /config.json, written by the deploy pipeline. */

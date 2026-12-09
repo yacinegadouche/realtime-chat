@@ -6,6 +6,7 @@ const validConfig = {
   userPoolClientId: 'client123',
   apiUrl: 'https://api.example.com/',
   websocketUrl: 'wss://realtime.example.com/live',
+  mediaUrl: 'https://cdn.example.com/',
 };
 
 function fakeFetch(status: number, body: unknown): typeof fetch {

@@ -88,6 +88,14 @@ describe('InboxPanel', () => {
     typing.set(new Set());
   });
 
+  it('shows a photo as "Photo" in the preview', async () => {
+    const photo = summary('maya', 'maya', '', 0);
+    conversations.set([{ ...photo, lastMessage: { ...photo.lastMessage, hasImage: true } }]);
+    const { root } = await render();
+
+    expect(row(root, 0).textContent).toContain('Photo');
+  });
+
   it('highlights the open conversation', async () => {
     conversations.set([summary('maya', 'maya', 'Hi', 0), summary('alex', 'alex', 'Hey', 0)]);
     const { root } = await render('/dm/alex');

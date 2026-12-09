@@ -1,14 +1,18 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { type Message, directConversationId } from '@realtime-chat/shared';
 import { AuthStore } from '../../core/auth/auth-store';
 import { MessagesApi } from '../../core/messages/messages-api';
 import { RealtimeClient } from '../../core/realtime/realtime-client';
+import type { PreparedPhoto } from '../../core/uploads/image-processor';
+import { UploadsApi } from '../../core/uploads/uploads-api';
 
 export type DeliveryStatus = 'sending' | 'sent' | 'failed';
 
 export interface ConversationMessage extends Message {
   status: DeliveryStatus;
+  /** The photo as picked on this device, shown while it uploads and kept to avoid a flash. */
+  localImageUrl?: string;
 }
 
 /**
@@ -19,6 +23,9 @@ export interface ConversationMessage extends Message {
 @Injectable()
 export class ConversationStore {
   private readonly api = inject(MessagesApi);
+  private readonly uploads = inject(UploadsApi);
+  /** Photos picked here and not yet attached to a stored message, kept for a retry. */
+  private readonly pendingPhotos = new Map<string, PreparedPhoto>();
   private readonly auth = inject(AuthStore);
 
   private readonly peerId = signal<string | null>(null);
@@ -38,6 +45,13 @@ export class ConversationStore {
   });
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      for (const { localImageUrl } of this.items()) {
+        if (localImageUrl) {
+          URL.revokeObjectURL(localImageUrl);
+        }
+      }
+    });
     const realtime = inject(RealtimeClient);
     realtime
       .on('message')
@@ -95,6 +109,15 @@ export class ConversationStore {
   }
 
   async send(text: string): Promise<void> {
+    await this.add(text, null);
+  }
+
+  /** Shows the photo right away, then uploads it and sends it, with an optional caption. */
+  async sendPhoto(photo: PreparedPhoto, caption: string): Promise<void> {
+    await this.add(caption, photo);
+  }
+
+  private async add(text: string, photo: PreparedPhoto | null): Promise<void> {
     const peer = this.peerId();
     const me = this.auth.user()?.userId;
     const conversationId = this.conversationId();
@@ -111,6 +134,12 @@ export class ConversationStore {
       clientId,
       status: 'sending',
     };
+    if (photo) {
+      // The key is known once uploaded; the size lays the photo out right away.
+      pending.image = { key: '', width: photo.width, height: photo.height };
+      pending.localImageUrl = URL.createObjectURL(photo.blob);
+      this.pendingPhotos.set(clientId, photo);
+    }
     this.items.update((items) => [...items, pending]);
     await this.deliver(peer, pending);
   }
@@ -127,21 +156,52 @@ export class ConversationStore {
 
   private async deliver(peer: string, message: ConversationMessage): Promise<void> {
     try {
-      this.upsert(await this.api.send(peer, { text: message.text, clientId: message.clientId }));
+      // Text-only messages go out at once, without waiting on anything.
+      const image = this.pendingPhotos.has(message.clientId)
+        ? await this.uploadPhoto(message)
+        : message.image;
+      this.upsert(
+        await this.api.send(peer, {
+          text: message.text,
+          clientId: message.clientId,
+          ...(image && { image }),
+        }),
+      );
+      this.pendingPhotos.delete(message.clientId);
     } catch {
       this.setStatus(message.clientId, 'failed');
     }
   }
 
+  /** Uploads the message's photo unless a previous attempt already did. */
+  private async uploadPhoto(message: ConversationMessage) {
+    const current = this.items().find(({ clientId }) => clientId === message.clientId);
+    const photo = this.pendingPhotos.get(message.clientId);
+    if (!current?.image || current.image.key || !photo) {
+      return current?.image;
+    }
+    const image = {
+      ...current.image,
+      key: await this.uploads.upload(photo.blob, photo.contentType),
+    };
+    this.items.update((items) =>
+      items.map((item) => (item.clientId === message.clientId ? { ...item, image } : item)),
+    );
+    return image;
+  }
+
   /** Adds a confirmed message, or replaces its optimistic copy. */
   private upsert(message: Message): void {
-    const confirmed: ConversationMessage = { ...message, status: 'sent' };
     this.items.update((items) => {
       const index = items.findIndex(({ clientId }) => clientId === message.clientId);
       if (index < 0) {
-        return [...items, confirmed];
+        return [...items, { ...message, status: 'sent' }];
       }
-      return items.map((item, position) => (position === index ? confirmed : item));
+      return items.map((item, position) =>
+        position === index
+          ? { ...message, status: 'sent', localImageUrl: item.localImageUrl }
+          : item,
+      );
     });
   }
 

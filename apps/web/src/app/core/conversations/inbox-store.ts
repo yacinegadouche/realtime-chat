@@ -118,7 +118,12 @@ export class InboxStore {
     const isOpen = this.openPeerId() === peerId && this.isVisible();
     const updated: ConversationSummary = {
       ...existing,
-      lastMessage: { text: message.text, senderId: message.senderId, sentAt: message.sentAt },
+      lastMessage: {
+        text: message.text,
+        senderId: message.senderId,
+        sentAt: message.sentAt,
+        ...(message.image && { hasImage: true }),
+      },
       unreadCount: fromPeer && !isOpen ? existing.unreadCount + 1 : existing.unreadCount,
     };
     this.items.update((items) => [updated, ...items.filter((item) => item !== existing)]);

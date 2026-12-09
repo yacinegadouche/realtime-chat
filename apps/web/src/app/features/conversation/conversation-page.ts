@@ -17,11 +17,17 @@ import { AuthStore } from '../../core/auth/auth-store';
 import { InboxStore } from '../../core/conversations/inbox-store';
 import { PresenceStore } from '../../core/realtime/presence-store';
 import { TypingStore } from '../../core/realtime/typing-store';
+import { RUNTIME_CONFIG } from '../../core/config/runtime-config';
+import {
+  IMAGE_PROCESSOR,
+  PhotoError,
+  type PreparedPhoto,
+} from '../../core/uploads/image-processor';
 import { UsersApi } from '../../core/users/users-api';
 import { Avatar } from '../../shared/ui/avatar/avatar';
 import { Button } from '../../shared/ui/button/button';
 import { conversationTimeLabel } from '../inbox/time-label';
-import { ConversationStore } from './conversation-store';
+import { type ConversationMessage, ConversationStore } from './conversation-store';
 import { type MessageRow, bubbleShape, layoutMessages } from './message-layout';
 
 /** A direct conversation with one person, styled after iMessage. */
@@ -115,8 +121,29 @@ import { type MessageRow, bubbleShape, layoutMessages } from './message-layout';
                 {{ row.timestamp }}
               </p>
             }
-            <div class="flex" [class]="rowClasses(row, $first)">
-              <p [class]="bubbleClasses(row)">{{ row.message.text }}</p>
+            <div class="flex flex-col gap-[3px]" [class]="rowClasses(row, $first)">
+              @if (row.message.image; as image) {
+                <a
+                  class="block w-60 overflow-hidden rounded-[18px] bg-field sm:w-72"
+                  target="_blank"
+                  rel="noopener"
+                  [class.opacity-60]="row.message.status === 'sending'"
+                  [href]="imageUrl(row.message)"
+                >
+                  <img
+                    class="block h-auto max-h-80 w-full object-cover"
+                    loading="lazy"
+                    decoding="async"
+                    [src]="imageUrl(row.message)"
+                    [width]="image.width"
+                    [height]="image.height"
+                    [alt]="row.mine ? 'Photo you sent' : 'Photo from ' + (peer()?.username ?? '')"
+                  />
+                </a>
+              }
+              @if (row.message.text) {
+                <p [class]="bubbleClasses(row)">{{ row.message.text }}</p>
+              }
             </div>
             @if (receipt(); as receipt) {
               @if (receipt.clientId === row.message.clientId) {
@@ -160,10 +187,42 @@ import { type MessageRow, bubbleShape, layoutMessages } from './message-layout';
           }
         </section>
 
+        @if (photoError()) {
+          <p class="border-t border-line bg-surface px-4 pt-2 text-sm text-danger" role="alert">
+            {{ photoError() }}
+          </p>
+        }
         <form
           class="flex flex-none items-center gap-2 border-t border-line bg-surface px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
           (submit)="send($event)"
         >
+          <button
+            type="button"
+            aria-label="Send a photo"
+            title="Send a photo"
+            class="grid size-10 flex-none place-items-center rounded-full bg-field text-fg-muted transition-colors hover:text-fg"
+            (click)="photoInput.click()"
+          >
+            <svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+            >
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </button>
+          <input
+            #photoInput
+            type="file"
+            class="hidden"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            (change)="onPhotoPicked(photoInput)"
+          />
           <label for="composer" class="sr-only">Message {{ peer()?.username }}</label>
           <span
             class="flex h-10 min-w-0 flex-1 items-center rounded-full border border-field-line bg-canvas pr-1 pl-4 focus-within:border-accent"
@@ -221,6 +280,9 @@ export class ConversationPage {
   private readonly composer = viewChild<ElementRef<HTMLInputElement>>('composer');
 
   protected readonly maxLength = MESSAGE_MAX_LENGTH;
+  protected readonly photoError = signal<string | null>(null);
+  private readonly processImage = inject(IMAGE_PROCESSOR);
+  private readonly mediaUrl = inject(RUNTIME_CONFIG).mediaUrl;
   protected readonly draft = signal('');
   protected readonly canSend = computed(() => this.draft().trim().length > 0);
 
@@ -301,8 +363,40 @@ export class ConversationPage {
     }
   }
 
+  protected async onPhotoPicked(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    // Picking the same photo again must fire another change event.
+    input.value = '';
+    if (!file) {
+      return;
+    }
+    this.photoError.set(null);
+    let photo: PreparedPhoto;
+    try {
+      photo = await this.processImage(file);
+    } catch (error) {
+      this.photoError.set(
+        error instanceof PhotoError ? error.message : 'This photo could not be sent.',
+      );
+      return;
+    }
+    // Whatever was typed becomes the caption.
+    const caption = this.draft().trim();
+    this.draft.set('');
+    this.typing.sent(this.userId());
+    const composer = this.composer()?.nativeElement;
+    if (composer) {
+      composer.value = '';
+    }
+    await this.store.sendPhoto(photo, caption);
+  }
+
+  protected imageUrl(message: ConversationMessage): string {
+    return message.localImageUrl ?? `${this.mediaUrl}${message.image?.key ?? ''}`;
+  }
+
   protected rowClasses(row: MessageRow, isFirstRow: boolean): string {
-    const alignment = row.mine ? 'justify-end' : 'justify-start';
+    const alignment = row.mine ? 'items-end' : 'items-start';
     return row.first && !isFirstRow && !row.timestamp ? `${alignment} mt-2.5` : alignment;
   }
 

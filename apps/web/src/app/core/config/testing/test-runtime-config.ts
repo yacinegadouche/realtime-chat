@@ -7,4 +7,5 @@ export const TEST_RUNTIME_CONFIG: RuntimeConfig = {
   userPoolClientId: 'test-client',
   apiUrl: 'https://api.example.com/',
   websocketUrl: 'wss://realtime.example.com/live',
+  mediaUrl: 'https://cdn.example.com/',
 };

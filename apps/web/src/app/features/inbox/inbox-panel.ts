@@ -9,6 +9,14 @@ import { Button } from '../../shared/ui/button/button';
 import { ThemeToggle } from '../../shared/ui/theme-toggle/theme-toggle';
 import { conversationTimeLabel } from './time-label';
 
+function previewOf(
+  { text, senderId, hasImage }: { text: string; senderId: string; hasImage?: boolean },
+  me: string | undefined,
+): string {
+  const content = text || (hasImage ? 'Photo' : '');
+  return senderId === me ? `You: ${content}` : content;
+}
+
 /** The conversation list: the home screen on phones, the left column on larger screens. */
 @Component({
   selector: 'app-inbox-panel',
@@ -196,10 +204,7 @@ export class InboxPanel {
         online: online.has(conversation.peerId),
         typing: typing.has(conversation.peerId),
         time: conversationTimeLabel(new Date(conversation.lastMessage.sentAt)),
-        preview:
-          conversation.lastMessage.senderId === me
-            ? `You: ${conversation.lastMessage.text}`
-            : conversation.lastMessage.text,
+        preview: previewOf(conversation.lastMessage, me),
       }));
   });
 

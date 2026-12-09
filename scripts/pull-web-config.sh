@@ -9,7 +9,8 @@ config=$(printf '%s' "$outputs" | jq '{
   userPoolId: (.cognito_user_pool_id.value // error("missing output: cognito_user_pool_id")),
   userPoolClientId: (.cognito_user_pool_client_id.value // error("missing output: cognito_user_pool_client_id")),
   apiUrl: (.api_url.value // error("missing output: api_url")),
-  websocketUrl: (.websocket_url.value // error("missing output: websocket_url"))
+  websocketUrl: (.websocket_url.value // error("missing output: websocket_url")),
+  mediaUrl: (.media_url.value // error("missing output: media_url"))
 }')
 
 printf '%s\n' "$config" > apps/web/public/config.json
