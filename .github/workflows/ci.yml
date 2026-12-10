@@ -46,6 +46,9 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Load every Lambda bundle
+        run: npm run check:bundles -w @realtime-chat/api
   commitlint:
     name: Commit messages
     if: github.event_name == 'pull_request'
