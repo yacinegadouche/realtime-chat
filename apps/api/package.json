@@ -4,10 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "esbuild \"src/functions/*.ts\" --bundle --platform=node --target=node26 --format=esm --minify --sourcemap --entry-names=[name]/index --out-extension:.js=.mjs --external:@aws-sdk/client-* --external:@aws-sdk/lib-* \"--banner:js=import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\" --outdir=dist",
+    "check:bundles": "node scripts/check-bundles.mjs",
     "typecheck": "tsc",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "build": "esbuild \"src/functions/*.ts\" --bundle --platform=node --target=node26 --format=esm --minify --sourcemap --entry-names=[name]/index --out-extension:.js=.mjs --external:@aws-sdk/client-* --external:@aws-sdk/lib-* --outdir=dist"
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@aws-sdk/client-apigatewaymanagementapi": "^3.1185.0",
